@@ -6,6 +6,8 @@ object ThemeConfig {
     var accentHex = "#4B9CD3"
     var accent2Hex = "#87CEEB"
     var redHex = "#C41E3A"
+    var vibrateMs = 15L
+    var showNumberRow = true
     val pinnedTop10 = listOf("H","E","L","O","K","U","N","T","R","Y")
     val defaultTheme = "Carolina"
     val themes = mapOf(
