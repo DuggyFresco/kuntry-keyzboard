@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="carolina">#4B9CD3</color>
+    <color name="sky">#87CEEB</color>
+    <color name="kuntry_black">#0A0A0A</color>
+    <color name="kuntry_red">#C41E3A</color>
+    <color name="key_text">#0A0A0A</color>
+    <color name="kb_bg_top">#0A1628</color>
+    <color name="kb_bg_bottom">#0A0A0A</color>
+</resources>
