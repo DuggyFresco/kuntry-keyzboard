@@ -1,5 +1,6 @@
 package com.aimoji.keyboard
 
+
 // ── KUNTRY KEYZBOARD — customize here ──
 object ThemeConfig {
     var appName = "Kuntry Keyzboard"
@@ -18,6 +19,7 @@ object ThemeConfig {
     var aiApiKey = ""
     var defaultSkinTone = "🏾"     // dark tone by default
 
+
     // Most popular / most-used emojis (2024-2026 global top), defaulted to dark skin tone where applicable
     val popular = listOf(
         "😂","❤️","🤣","😍","🙏🏾","🔥","🥰","😭","😎","🤔",
@@ -31,10 +33,10 @@ object ThemeConfig {
         "Extra" to listOf("🪩","🧸","🍀","🌙","⭐","🎮","🎧","📸","💡","🎁","💎","👑","🦋","🪐","🦖","🐙","🍉","⚡","🌊","🏝️","🎃","🎄","🎈")
     )
 
+
+    val pinnedTop10 = listOf("\uD83D\uDE4F","\u2764","\uD83D\uDE02","\uD83D\uDD25","\uD83D\uDC4F","\uD83E\uDEF6","\uD83D\uDC4D","\uD83E\uDD70","\uD83D\uDCAF","\uD83D\uDE2D")
+    val defaultTheme = "Carolina"
+
     val themes = mapOf(
         "Carolina" to Pair("#0A0A0A", "#4B9CD3"),   // black bg, Carolina blue
         "Sky" to Pair("#0A1628", "#87CEEB"),        // midnight + sky
-        "Kuntry Red" to Pair("#0A0A0A", "#C41E3A"), // black + red
-        "Carolina Ice" to Pair("#EAF6FD", "#4B9CD3")// light mode
-    )
-}
