@@ -9,6 +9,11 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v3
         with: { gradle-version: 8.7 }
-      - run: gradle :app:assembleDebug --stacktrace
+      - name: Build with visible errors
+        run: |
+          gradle :app:assembleDebug --stacktrace 2>&1 | tee full.log
+          echo "===== KOTLIN ERRORS ====="
+          grep -i -m30 "e: \|error:\|FAILED\|Unresolved reference\|Execution failed" full.log || echo "no match, tail:"
+          tail -n 60 full.log
       - uses: actions/upload-artifact@v4
         with: { name: kuntry-keyzboard-apk, path: app/build/outputs/apk/debug/*.apk }
