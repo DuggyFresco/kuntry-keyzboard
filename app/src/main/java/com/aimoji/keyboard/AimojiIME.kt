@@ -27,8 +27,8 @@ for(s in listOf("qwertyuiop","asdfghjkl","zxcvbnm"))r(s.map{it.toString()})}catc
 fun e(){
 try{
 val l=ThemeConfig.pinnedTop10
- g.adapter=ArrayAdapter(this,android.R.layout.simple_list_item_1,l)
- g.setOnItemClickListener{_,_,p,_->
+g.adapter=ArrayAdapter(this,android.R.layout.simple_list_item_1,l)
+g.setOnItemClickListener{_,_,p,_->
 try{currentInputConnection?.commitText(l[p],1)}catch(ex:Exception){}
 }
 }catch(ex:Exception){}
@@ -36,7 +36,3 @@ try{currentInputConnection?.commitText(l[p],1)}catch(ex:Exception){}
 fun o(){try{m=!m
 k.visibility=if(m)View.GONE else View.VISIBLE
 g.visibility=if(m)View.VISIBLE else View.GONE}catch(ex:Exception){}}
-override fun onCreateInputView():View{val v=layoutInflater.inflate(R.layout.keyboard_view,null)
-k=v.findViewById(R.id.keysContainer)
-g=v.findViewById(R.id.emojiGrid)
-try{v.findViewById<View>(R.id.kbRoot).setBackgroundResource(R.drawable.kb_bg)}catch(ex:Exception){}
