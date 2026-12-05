@@ -1,34 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/kbRoot"
-    android:orientation="vertical"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:padding="6dp">
-    <GridView
-        android:id="@+id/emojiGrid"
-        android:layout_width="match_parent"
-        android:layout_height="220dp"
-        android:numColumns="6"
-        android:visibility="gone" />
-    <LinearLayout
-        android:id="@+id/keysContainer"
-        android:orientation="vertical"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-    <LinearLayout
-        android:orientation="horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-        <Button android:id="@+id/btnEmoji" android:text="E"
-            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
-        <Button android:id="@+id/btnShift" android:text="S"
-            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
-        <Button android:id="@+id/btnSpace" android:text="space"
-            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="4"/>
-        <Button android:id="@+id/btnDelete" android:text="D"
-            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
-        <Button android:id="@+id/btnReturn" android:text="R"
-            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
-    </LinearLayout>
-</LinearLayout>
+package com.aimoji.keyboard
+import android.inputmethodservice.InputMethodService
+import android.view.View
+import android.widget.*
+class AimojiIME:InputMethodService(){
+override fun onCreateInputView():View{
+val w=LinearLayout(this)
+w.orientation=1
+val a=Button(this)
+a.text="Kuntry"
+a.setOnClickListener{currentInputConnection?.commitText("Kuntry ",1)}
+w.addView(a)
+val b=Button(this)
+b.text="Hi"
+b.setOnClickListener{currentInputConnection?.commitText("Hi ",1)}
+w.addView(b)
+return w}}
