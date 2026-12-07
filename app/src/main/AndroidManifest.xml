@@ -8,6 +8,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ColorsActivity" android:exported="true" android:label="Kuntry Colors">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <activity android:name=".FontsActivity" android:exported="true" android:label="Kuntry Fonts">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -23,6 +29,14 @@
         </service>
     </application>
 </manifest>
+
+
+
+
+
+
+
+
 
 
 
