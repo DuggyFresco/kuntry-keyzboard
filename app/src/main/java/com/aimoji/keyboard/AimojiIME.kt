@@ -67,3 +67,34 @@ br.text="\u23CE"
 try{br.setBackgroundResource(R.drawable.key_action_bg)}catch(ex:Exception){}
 br.setOnClickListener{try{currentInputConnection?.commitText("\n",1)}catch(ex:Exception){}}
 return v}}
+
+k=v.findViewById(R.id.keysContainer)
+g=v.findViewById(R.id.emojiGrid)
+try{v.findViewById<View>(R.id.kbRoot).setBackgroundResource(R.drawable.kb_bg)}catch(ex:Exception){}
+q()
+e()
+val be=v.findViewById<Button>(R.id.btnEmoji)
+be.text="\uD83D\uDE00"
+try{be.setBackgroundResource(R.drawable.key_bg)}catch(ex:Exception){}
+be.setOnClickListener{o()}
+val bs=v.findViewById<Button>(R.id.btnShift)
+bs.text="\u21E7"
+try{bs.setBackgroundResource(R.drawable.key_bg)}catch(ex:Exception){}
+bs.setOnClickListener{u=!u;q()}
+val bp=v.findViewById<Button>(R.id.btnSpace)
+try{bp.setBackgroundResource(R.drawable.key_bg)}catch(ex:Exception){}
+bp.setOnClickListener{t(" ")}
+val gz=v.findViewById<Button>(R.id.btnGear)
+try{gz.setBackgroundResource(R.drawable.key_bg)}catch(ex:Exception){}
+gz.setOnClickListener{try{val i=android.content.Intent(this,MainActivity::class.java)
+i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+startActivity(i)}catch(ex:Exception){}}
+val bd=v.findViewById<Button>(R.id.btnDelete)
+bd.text="\u232B"
+try{bd.setBackgroundResource(R.drawable.key_bg)}catch(ex:Exception){}
+bd.setOnClickListener{try{currentInputConnection?.deleteSurroundingText(1,0)}catch(ex:Exception){}}
+val br=v.findViewById<Button>(R.id.btnReturn)
+br.text="\u23CE"
+try{br.setBackgroundResource(R.drawable.key_action_bg)}catch(ex:Exception){}
+br.setOnClickListener{try{currentInputConnection?.commitText("\n",1)}catch(ex:Exception){}}
+return v}}
