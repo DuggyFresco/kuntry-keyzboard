@@ -25,11 +25,15 @@
         <Button android:id="@+id/btnShift" android:text="⇧"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
         <Button android:id="@+id/btnSpace" android:text="space"
-            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="4"/>
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="3"/>
+        <Button android:id="@+id/btnGear" android:text="\u2699"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
         <Button android:id="@+id/btnDelete" android:text="⌫"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
         <Button android:id="@+id/btnReturn" android:text="⏎"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
     </LinearLayout>
 </LinearLayout>
+
+
 
