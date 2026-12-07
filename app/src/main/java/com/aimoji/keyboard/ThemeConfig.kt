@@ -1,5 +1,6 @@
 package com.aimoji.keyboard
 
+
 object ThemeConfig {
     var appName = "Kuntry Keyzboard"
     var bgHex = "#0A0A0A"
@@ -8,7 +9,7 @@ object ThemeConfig {
     var redHex = "#C41E3A"
     var vibrateMs = 15L
     var showNumberRow = true
-    val pinnedTop10 = listOf("\uD83D\uDE4F\uD83C\uDFFE", "\u2764", "\uD83D\uDE02", "\uD83D\uDD25", "\uD83D\uDC4F\uD83C\uDFFE", "\uD83E\uDEF6\uD83C\uDFFE", "\uD83D\uDC4D\uD83C\uDFFE", "\uD83E\uDD70", "\uD83D\uDCAF", "\uD83D\uDE2D")
+    val pinnedTop10 = listOf("\uD83D\uDE4F\uD83C\uDFFE", "\u2764", "\uD83D\uDE02", "\uD83D\uDD25", "\uD83D\uDC4F\uD83C\uDFFE", "\uD83E\uDEF6\uD83C\uDFFE", "\uD83D\uDC4D\uD83C\uDFFE", "\uD83E\uDD70", "\uD83D\uDCAF", "\uD83D\uDE2D", "\uD83D\uDE0D", "\uD83D\uDE0E", "\uD83D\uDE29", "\uD83E\uDD72", "\uD83D\uDCAA\uD83C\uDFFE", "\uD83D\uDE4C\uD83C\uDFFE", "\uD83D\uDC40", "\uD83D\uDE18", "\uD83E\uDD37\uD83C\uDFFE", "\uD83D\uDC4F\uD83C\uDFFE")
     val defaultTheme = "Carolina"
     val themes = mapOf(
         "Carolina" to Pair("#0A0A0A", "#4B9CD3"),
@@ -17,3 +18,4 @@ object ThemeConfig {
         "Carolina Ice" to Pair("#EAF6FD", "#4B9CD3")
     )
 }
+
