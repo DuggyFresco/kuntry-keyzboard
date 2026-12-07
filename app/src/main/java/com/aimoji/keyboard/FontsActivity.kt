@@ -26,4 +26,9 @@ if(s=="Leet")t=t.replace("a","4",true).replace("e","3",true)
 Toast.makeText(this,t,1).show()
 }
 r.addView(btn)}
+val sw=Button(this)
+sw.text="Switch to Kuntry Keyboard"
+sw.setOnClickListener{(getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showInputMethodPicker()}
+r.addView(sw)
 setContentView(ScrollView(this).apply{addView(r)})}}
+
