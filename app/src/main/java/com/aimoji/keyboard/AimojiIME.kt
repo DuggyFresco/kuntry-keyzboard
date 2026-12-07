@@ -60,3 +60,16 @@ if(em){kc.visibility=View.GONE
 eg.visibility=View.VISIBLE}else{kc.visibility=View.VISIBLE
 eg.visibility=View.GONE}
 }catch(ex:Exception){}}
+
+val v=layoutInflater.inflate(R.layout.keyboard_view,null)
+kc=v.findViewById(R.id.keysContainer)
+eg=v.findViewById(R.id.emojiGrid)
+try{v.findViewById<View>(R.id.kbRoot).setBackgroundColor(ThemeConfig.bgHex.toColorInt())}catch(ex:Exception){}
+bq()
+be()
+v.findViewById<Button>(R.id.btnEmoji).setOnClickListener{tg()}
+v.findViewById<Button>(R.id.btnSpace).setOnClickListener{tp(" ")}
+v.findViewById<Button>(R.id.btnDelete).setOnClickListener{try{currentInputConnection?.deleteSurroundingText(1,0)}catch(ex:Exception){}}
+v.findViewById<Button>(R.id.btnReturn).setOnClickListener{try{currentInputConnection?.commitText("\n",1)}catch(ex:Exception){}}
+v.findViewById<Button>(R.id.btnShift).setOnClickListener{up=!up;bq()}
+return v}}
