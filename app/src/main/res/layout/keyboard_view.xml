@@ -20,15 +20,16 @@
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
-        <Button android:id="@+id/btnEmoji" android:text="E"
+        <Button android:id="@+id/btnEmoji" android:text="😀"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
-        <Button android:id="@+id/btnShift" android:text="S"
+        <Button android:id="@+id/btnShift" android:text="⇧"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
         <Button android:id="@+id/btnSpace" android:text="space"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="4"/>
-        <Button android:id="@+id/btnDelete" android:text="D"
+        <Button android:id="@+id/btnDelete" android:text="⌫"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
-        <Button android:id="@+id/btnReturn" android:text="R"
+        <Button android:id="@+id/btnReturn" android:text="⏎"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
     </LinearLayout>
 </LinearLayout>
+
