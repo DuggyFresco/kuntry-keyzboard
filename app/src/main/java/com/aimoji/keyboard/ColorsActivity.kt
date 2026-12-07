@@ -19,4 +19,5 @@ ThemeConfig.accentHex="#"+hex
 Toast.makeText(this,p+" set - reopen keyboard",1).show()
 }
 r.addView(btn)}
-setContentView(ScrollView(this).apply{addView(r)}}}}
+setContentView(ScrollView(this).apply{addView(r)})}}
+
