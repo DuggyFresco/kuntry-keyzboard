@@ -1,57 +1,185 @@
 package com.aimoji.keyboard
 
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
+import android.view.inputmethod.InputMethodManager
 import android.widget.*
 
 class MainActivity : Activity() {
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(16), dp(18), dp(18))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(18).toFloat()
+            setColor(Color.parseColor("#151515"))
+            setStroke(dp(1), Color.parseColor("#2A2A2A"))
+        }
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        lp.bottomMargin = dp(14)
+        layoutParams = lp
+    }
+
+    private fun heading(text: String): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 17f
+        setTextColor(Color.WHITE)
+        setPadding(0, 0, 0, dp(8))
+    }
+
+    private fun body(text: String): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 13f
+        setTextColor(Color.parseColor("#B8C4CC"))
+        setPadding(0, 0, 0, dp(10))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32,48,32,32) }
-        root.addView(TextView(this).apply { text = "Kuntry Keyzboard"; textSize = 24f })
-        root.addView(TextView(this).apply { text = "Carolina blue / Black / Red - dark-tone default"; textSize = 13f })
-        val enable = Button(this).apply { text = "1 Enable keyboard" }
-        enable.setOnClickListener { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        val switcher = Button(this).apply { text = "2 Switch to Kuntry" }
-        switcher.setOnClickListener { (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showInputMethodPicker() }
-        root.addView(enable); root.addView(switcher)
-        root.addView(TextView(this).apply { text = "\nPinned Top 10 (dark-tone):"; textSize = 16f })
-        val pin = GridLayout(this).apply { columnCount = 5 }
-        for (e in ThemeConfig.pinnedTop10) {
-            val b = Button(this).apply { text = e; textSize = 24f }
-            b.setOnClickListener { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("e", e)); Toast.makeText(this, e+" copied", Toast.LENGTH_SHORT).show() }
-            pin.addView(b)
+        ThemeConfig.load(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(26), dp(18), dp(26))
+            setBackgroundColor(Color.parseColor(ThemeConfig.bgHex))
         }
-        root.addView(pin)
-        root.addView(TextView(this).apply { text = "\nAI Emoji (offline):"; textSize = 16f })
-        val prompt = EditText(this).apply { hint = "happy cat"; setText("happy cat") }
-        root.addView(prompt)
-        val grid = GridLayout(this).apply { columnCount = 4 }
-        root.addView(grid)
-        val gen = Button(this).apply { text = "Generate" }
-        gen.setOnClickListener {
-            val results = AiEngine.offlineGenerate(prompt.text.toString())
-            grid.removeAllViews()
-            for (e in results) {
-                val b = Button(this).apply { text = e; textSize = 24f }
-                b.setOnClickListener { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("e", e)); Toast.makeText(this, e+" copied", Toast.LENGTH_SHORT).show() }
-                grid.addView(b)
+
+        root.addView(TextView(this).apply {
+            text = "Kuntry Keyzboard"
+            textSize = 27f
+            setTextColor(Color.WHITE)
+        })
+        root.addView(TextView(this).apply {
+            text = "Set it up, then make it yours."
+            textSize = 14f
+            setTextColor(Color.parseColor(ThemeConfig.accent2Hex))
+            setPadding(0, dp(2), 0, dp(18))
+        })
+
+        val setup = card()
+        setup.addView(heading("1. Turn on the keyboard"))
+        setup.addView(body("Enable Kuntry Keyzboard in your phone's keyboard settings, then switch to it in any text box."))
+        val enable = Button(this).apply {
+            text = "Open keyboard settings"
+            setTextColor(Color.parseColor("#0A0A0A"))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor(ThemeConfig.accentHex))
             }
         }
-        root.addView(gen)
-        root.addView(TextView(this).apply { text = "\nThemes: Carolina / Sky / Kuntry Red"; textSize = 14f })
-        val themes = GridLayout(this).apply { columnCount = 3 }
-        for ((name, pair) in ThemeConfig.themes) {
-            val b = Button(this).apply { text = name; textSize = 12f }
-            b.setOnClickListener { ThemeConfig.bgHex = pair.first; ThemeConfig.accentHex = pair.second; Toast.makeText(this, name+" theme set - reopen keyboard to see", Toast.LENGTH_LONG).show() }
-            themes.addView(b)
+        enable.setOnClickListener { startActivity(android.content.Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        setup.addView(enable)
+        val switch = Button(this).apply {
+            text = "Switch keyboard"
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor("#2A2A2A"))
+            }
         }
-        root.addView(themes)
+        switch.setOnClickListener {
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+        }
+        setup.addView(switch)
+        root.addView(setup)
+
+        val size = card()
+        size.addView(heading("Keyboard size"))
+        size.addView(body("Bigger keys are easier to hit. Changes apply the next time the keyboard opens."))
+        val heightLabel = TextView(this).apply { textSize = 14f; setTextColor(Color.WHITE) }
+        fun showHeight() { heightLabel.text = "Key height: ${ThemeConfig.keyHeightDp}dp" }
+        showHeight()
+        size.addView(heightLabel)
+        val heightBar = SeekBar(this).apply { max = 44; progress = ThemeConfig.keyHeightDp - 44 }
+        heightBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                ThemeConfig.keyHeightDp = 44 + p
+                showHeight()
+                ThemeConfig.save(this@MainActivity)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        size.addView(heightBar)
+        val radiusLabel = TextView(this).apply { textSize = 14f; setTextColor(Color.WHITE) }
+        fun showRadius() { radiusLabel.text = "Key shape: ${ThemeConfig.keyRadiusDp}dp corners" }
+        showRadius()
+        size.addView(radiusLabel)
+        val radiusBar = SeekBar(this).apply { max = 26; progress = ThemeConfig.keyRadiusDp }
+        radiusBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                ThemeConfig.keyRadiusDp = p
+                showRadius()
+                ThemeConfig.save(this@MainActivity)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        size.addView(radiusBar)
+        root.addView(size)
+
+        val colors = card()
+        colors.addView(heading("Colors"))
+        colors.addView(body("Pick a Kuntry palette. Your keyboard updates the next time it opens."))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((name, pair) in ThemeConfig.themes) {
+            val b = Button(this).apply {
+                text = name
+                textSize = 11f
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(Color.parseColor(pair.second))
+                }
+                val lp = LinearLayout.LayoutParams(0, dp(52), 1f)
+                lp.setMargins(dp(3), 0, dp(3), 0)
+                layoutParams = lp
+            }
+            b.setOnClickListener {
+                ThemeConfig.bgHex = pair.first
+                ThemeConfig.accentHex = pair.second
+                ThemeConfig.save(this)
+                Toast.makeText(this, "$name selected", Toast.LENGTH_SHORT).show()
+                recreate()
+            }
+            row.addView(b)
+        }
+        colors.addView(row)
+        root.addView(colors)
+
+        val test = card()
+        test.addView(heading("Try your keyboard"))
+        test.addView(body("Tap below to test the keys, size, and shape."))
+        test.addView(EditText(this).apply {
+            hint = "Type here..."
+            minLines = 3
+            gravity = Gravity.TOP
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#77828A"))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor("#0A0A0A"))
+                setStroke(dp(1), Color.parseColor("#333333"))
+            }
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        })
+        root.addView(test)
+
+        root.addView(TextView(this).apply {
+            text = "Kuntry Keyzboard 2.9  •  Your typing stays on your phone."
+            textSize = 11f
+            setTextColor(Color.parseColor("#77828A"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(10))
+        })
         setContentView(ScrollView(this).apply { addView(root) })
     }
 }
