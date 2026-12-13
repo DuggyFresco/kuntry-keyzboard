@@ -1,6 +1,9 @@
 package com.aimoji.keyboard
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
@@ -28,6 +31,7 @@ class AimojiIME : InputMethodService() {
     private val handler = Handler(Looper.getMainLooper())
     private var deleteRunnable: Runnable? = null
     private var deleteDelay = 120L
+    private var rootView: View? = null
     private val wordBank = listOf(
         "blessed","kuntry","country","family","love","howdy","truck","music","party",
         "fixin","yall","yall","amen","jesus","friday","night","hello","thanks","please",
@@ -36,10 +40,12 @@ class AimojiIME : InputMethodService() {
 
     override fun onCreateInputView(): View {
         val v = layoutInflater.inflate(R.layout.keyboard_view, null)
+        rootView = v
+        ThemeConfig.load(this)
         keysContainer = v.findViewById(R.id.keysContainer)
         emojiRow = v.findViewById(R.id.emojiGrid)
         try {
-            v.findViewById<View>(R.id.kbRoot).setBackgroundResource(R.drawable.kb_bg)
+            v.findViewById<View>(R.id.kbRoot).setBackgroundColor(ThemeConfig.bgHex.toColorInt())
         } catch (e: Exception) {}
         buildQwerty()
         buildEmojis()
@@ -49,6 +55,7 @@ class AimojiIME : InputMethodService() {
         wire(v, R.id.btnReturn) { newline() }
         wire(v, R.id.btnShift) { uppercase = !uppercase; buildQwerty() }
         wire(v, R.id.btnGear) { openSettings() }
+        styleBottom(v)
         return v
     }
 
@@ -124,6 +131,16 @@ class AimojiIME : InputMethodService() {
         deleteRunnable = null
     }
 
+    override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        try {
+            ThemeConfig.load(this)
+            rootView?.findViewById<View>(R.id.kbRoot)?.setBackgroundColor(ThemeConfig.bgHex.toColorInt())
+            buildQwerty()
+            rootView?.let { styleBottom(it) }
+        } catch (e: Exception) {}
+    }
+
     override fun onFinishInput() {
         stopDelete()
         super.onFinishInput()
@@ -143,8 +160,8 @@ class AimojiIME : InputMethodService() {
         val b = Button(this)
         b.text = label
         b.textSize = 18f
-        b.setTextColor(android.graphics.Color.BLACK)
-        try { b.setBackgroundResource(R.drawable.key_bg) } catch (e: Exception) {}
+        b.setTextColor(keyTextColor())
+        try { b.background = keyDrawable() } catch (e: Exception) {}
         val lp = LinearLayout.LayoutParams(
             if (wide) 0 else dp(46),
             dp(ThemeConfig.keyHeightDp),
@@ -153,6 +170,52 @@ class AimojiIME : InputMethodService() {
         lp.setMargins(2, 2, 2, 2)
         b.layoutParams = lp
         return b
+    }
+
+
+    private fun blend(c: Int, other: Int, f: Float): Int {
+        return Color.rgb(
+            (Color.red(c) + (Color.red(other) - Color.red(c)) * f).toInt(),
+            (Color.green(c) + (Color.green(other) - Color.green(c)) * f).toInt(),
+            (Color.blue(c) + (Color.blue(other) - Color.blue(c)) * f).toInt()
+        )
+    }
+
+    private fun keyTextColor(): Int {
+        val c = ThemeConfig.accentHex.toColorInt()
+        val lum = 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
+        return if (lum > 150) Color.BLACK else Color.WHITE
+    }
+
+    private fun keyDrawable(): android.graphics.drawable.Drawable {
+        val accent = ThemeConfig.accentHex.toColorInt()
+        val r = dp(ThemeConfig.keyRadiusDp).toFloat()
+        val top = blend(accent, Color.WHITE, 0.42f)
+        val bottom = blend(accent, Color.BLACK, 0.20f)
+        val normal = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, accent, bottom)).apply {
+            cornerRadius = r
+            setStroke(dp(1), blend(accent, Color.WHITE, 0.55f))
+        }
+        val pressed = GradientDrawable().apply {
+            cornerRadius = r
+            setColor(blend(accent, Color.BLACK, 0.22f))
+            setStroke(dp(1), blend(accent, Color.WHITE, 0.35f))
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(), normal)
+        }
+    }
+
+    private fun styleBottom(v: View) {
+        val ids = listOf(R.id.btnEmoji, R.id.btnShift, R.id.btnSpace, R.id.btnGear, R.id.btnDelete, R.id.btnReturn)
+        for (id in ids) {
+            try {
+                val b = v.findViewById<Button>(id)
+                b.background = keyDrawable()
+                b.setTextColor(keyTextColor())
+            } catch (e: Exception) {}
+        }
     }
 
     private fun buildQwerty() {
