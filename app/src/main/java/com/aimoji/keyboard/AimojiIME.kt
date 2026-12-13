@@ -1,15 +1,18 @@
 package com.aimoji.keyboard
 
+import android.content.Intent
 import android.inputmethodservice.InputMethodService
-import android.view.View
-import android.os.Vibrator
-import android.os.VibrationEffect
 import android.os.Build
-import android.widget.*
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.view.View
+import android.widget.Button
+import android.widget.GridView
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ArrayAdapter
 import androidx.core.graphics.toColorInt
 
-// Kuntry Keyzboard system keyboard.
-// Settings -> System -> Languages & input -> On-screen keyboard -> Kuntry ON.
 class AimojiIME : InputMethodService() {
 
     private var uppercase = false
@@ -22,28 +25,31 @@ class AimojiIME : InputMethodService() {
         keysContainer = v.findViewById(R.id.keysContainer)
         emojiRow = v.findViewById(R.id.emojiGrid)
         try {
-            v.findViewById<View>(R.id.kbRoot)
-                .setBackgroundColor(ThemeConfig.bgHex.toColorInt())
+            v.findViewById<View>(R.id.kbRoot).setBackgroundResource(R.drawable.kb_bg)
         } catch (e: Exception) {}
         buildQwerty()
         buildEmojis()
-        v.findViewById<Button>(R.id.btnEmoji).setOnClickListener { toggleMode() }
-        v.findViewById<Button>(R.id.btnSpace).setOnClickListener { type(" ") }
-        v.findViewById<Button>(R.id.btnDelete).setOnClickListener {
-            try {
-                currentInputConnection?.deleteSurroundingText(1, 0)
-            } catch (e: Exception) {}
-        }
-        v.findViewById<Button>(R.id.btnReturn).setOnClickListener {
-            try {
-                currentInputConnection?.commitText("\n", 1)
-            } catch (e: Exception) {}
-        }
-        v.findViewById<Button>(R.id.btnShift).setOnClickListener {
-            uppercase = !uppercase
-            buildQwerty()
-        }
+        wire(v, R.id.btnEmoji) { toggleMode() }
+        wire(v, R.id.btnSpace) { type(" ") }
+        wire(v, R.id.btnDelete) { deleteOne() }
+        wire(v, R.id.btnReturn) { newline() }
+        wire(v, R.id.btnShift) { uppercase = !uppercase; buildQwerty() }
+        wire(v, R.id.btnGear) { openSettings() }
         return v
+    }
+
+    private fun wire(root: View, id: Int, action: () -> Unit) {
+        try {
+            root.findViewById<Button>(id).setOnClickListener { action() }
+        } catch (e: Exception) {}
+    }
+
+    private fun openSettings() {
+        try {
+            val i = Intent(this, MainActivity::class.java)
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
+        } catch (e: Exception) {}
     }
 
     private fun buzz() {
@@ -61,57 +67,113 @@ class AimojiIME : InputMethodService() {
             buzz()
             val text = if (uppercase) s.uppercase() else s
             currentInputConnection?.commitText(text, 1)
-            if (uppercase) {
-                uppercase = false
-                buildQwerty()
-            }
+            if (uppercase) { uppercase = false; buildQwerty() }
         } catch (e: Exception) {}
+    }
+
+    private fun deleteOne() {
+        try { currentInputConnection?.deleteSurroundingText(1, 0) } catch (e: Exception) {}
+    }
+
+    private fun newline() {
+        try { currentInputConnection?.commitText("\n", 1) } catch (e: Exception) {}
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun keyButton(label: String, wide: Boolean = false): Button {
+        val b = Button(this)
+        b.text = label
+        b.textSize = 18f
+        b.setTextColor(android.graphics.Color.BLACK)
+        try { b.setBackgroundResource(R.drawable.key_bg) } catch (e: Exception) {}
+        val lp = LinearLayout.LayoutParams(
+            if (wide) 0 else dp(46),
+            dp(ThemeConfig.keyHeightDp),
+            if (wide) 1f else 0f
+        )
+        lp.setMargins(3, 3, 3, 3)
+        b.layoutParams = lp
+        return b
     }
 
     private fun buildQwerty() {
         try {
             keysContainer.removeAllViews()
-            if (ThemeConfig.showNumberRow) {
-                addRow("1234567890".map { it.toString() })
-            }
-            addRow("qwertyuiop".map { it.toString() })
-            addRow("asdfghjkl".map { it.toString() })
-            addRow("zxcvbnm".map { it.toString() })
+            if (ThemeConfig.showNumberRow) keysContainer.addView(numberStrip())
+            addLetterRow("qwertyuiop")
+            addLetterRow("asdfghjkl")
+            addLetterRow("zxcvbnm")
         } catch (e: Exception) {}
     }
 
-    private fun addRow(chars: List<String>) {
+    private fun numberStrip(): View {
+        val scroll = HorizontalScrollView(this)
+        scroll.isHorizontalScrollBarEnabled = false
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        for (c in chars) {
-            val b = Button(this)
-            b.text = if (uppercase) c.uppercase() else c
-            b.layoutParams = LinearLayout.LayoutParams(
-                0,
-                dp(ThemeConfig.keyHeightDp),
-                1f
-            )
-            b.textSize = 18f
-            try {
-                b.setBackgroundColor(ThemeConfig.accentHex.toColorInt())
-                b.setTextColor(android.graphics.Color.BLACK)
-            } catch (e: Exception) {}
-            b.setOnClickListener { type(c) }
+        for (ch in "1234567890") {
+            val b = keyButton(ch.toString())
+            b.setOnClickListener { type(ch.toString()) }
+            row.addView(b)
+        }
+        for (e in recentEmojis()) {
+            val b = keyButton(e)
+            b.textSize = 22f
+            b.setOnClickListener { sendEmoji(e) }
+            row.addView(b)
+        }
+        scroll.addView(row)
+        return scroll
+    }
+
+    private fun addLetterRow(letters: String) {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        for (c in letters) {
+            val b = keyButton(c.toString())
+            b.setOnClickListener { type(c.toString()) }
             row.addView(b)
         }
         keysContainer.addView(row)
     }
 
+    private fun recentEmojis(): List<String> {
+        return try {
+            val raw = getSharedPreferences("aimoji", MODE_PRIVATE)
+                .getString("recent_emojis", "") ?: ""
+            if (raw.isEmpty()) listOf("\uD83D\uDE4F\uD83C\uDFFE", "\u2764", "\uD83D\uDE02")
+            else raw.split("|").filter { it.isNotEmpty() }.take(10)
+        } catch (e: Exception) {
+            listOf("\uD83D\uDE4F\uD83C\uDFFE", "\u2764", "\uD83D\uDE02")
+        }
+    }
+
+    private fun rememberEmoji(e: String) {
+        try {
+            val cur = recentEmojis().toMutableList()
+            cur.remove(e)
+            cur.add(0, e)
+            val trimmed = cur.take(10)
+            getSharedPreferences("aimoji", MODE_PRIVATE)
+                .edit().putString("recent_emojis", trimmed.joinToString("|")).apply()
+        } catch (ex: Exception) {}
+    }
+
+    private fun sendEmoji(e: String) {
+        try {
+            buzz()
+            currentInputConnection?.commitText(e, 1)
+            rememberEmoji(e)
+        } catch (ex: Exception) {}
+    }
+
     private fun buildEmojis() {
         try {
             val list = ThemeConfig.pinnedTop10
-            emojiRow.adapter =
-                ArrayAdapter(this, android.R.layout.simple_list_item_1, list)
+            emojiRow.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, list)
             emojiRow.setOnItemClickListener { _, _, pos, _ ->
-                try {
-                    buzz()
-                    currentInputConnection?.commitText(list[pos], 1)
-                } catch (e: Exception) {}
+                sendEmoji(list[pos])
             }
         } catch (e: Exception) {}
     }
@@ -127,9 +189,5 @@ class AimojiIME : InputMethodService() {
                 emojiRow.visibility = View.GONE
             }
         } catch (e: Exception) {}
-    }
-
-    private fun dp(v: Int): Int {
-        return (v * resources.displayMetrics.density).toInt()
     }
 }
