@@ -7,7 +7,7 @@ android {
         debug {
             storeFile file("testkey.p12")
             storePassword "kuntry-test"
-            keyAlias "1"
+            keyAlias "kuntry-test"
             keyPassword "kuntry-test"
             storeType "PKCS12"
         }
