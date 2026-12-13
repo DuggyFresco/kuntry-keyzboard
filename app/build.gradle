@@ -2,8 +2,20 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
     namespace "com.aimoji.keyboard"
     compileSdk 34
-    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 34; versionCode 9; versionName "2.6-Kuntry-Stable" }
-    buildTypes { release { minifyEnabled false } }
+    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 34; versionCode 10; versionName "2.8-build91" }
+    signingConfigs {
+        debug {
+            storeFile file("testkey.p12")
+            storePassword "kuntry-test"
+            keyAlias "1"
+            keyPassword "kuntry-test"
+            storeType "PKCS12"
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.debug }
+        release { minifyEnabled false }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
 }
