@@ -5,6 +5,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.GridView
@@ -19,6 +20,14 @@ class AimojiIME : InputMethodService() {
     private lateinit var keysContainer: LinearLayout
     private lateinit var emojiRow: GridView
     private var emojiMode = false
+    private val letterKeys = mutableListOf<Triple<Button, Char, IntArray>>()
+    private var glidePath = ""
+    private var glideStart = 0L
+    private val wordBank = listOf(
+        "blessed","kuntry","country","family","love","howdy","truck","music","party",
+        "fixin","yall","yall","amen","jesus","friday","night","hello","thanks","please",
+        "good","morning","tonight","friend","forever","carolina","texas","kuntry"
+    )
 
     override fun onCreateInputView(): View {
         val v = layoutInflater.inflate(R.layout.keyboard_view, null)
@@ -92,7 +101,7 @@ class AimojiIME : InputMethodService() {
             dp(ThemeConfig.keyHeightDp),
             if (wide) 1f else 0f
         )
-        lp.setMargins(3, 3, 3, 3)
+        lp.setMargins(2, 2, 2, 2)
         b.layoutParams = lp
         return b
     }
@@ -100,6 +109,7 @@ class AimojiIME : InputMethodService() {
     private fun buildQwerty() {
         try {
             keysContainer.removeAllViews()
+            letterKeys.clear()
             if (ThemeConfig.showNumberRow) keysContainer.addView(numberStrip())
             addLetterRow("qwertyuiop")
             addLetterRow("asdfghjkl")
@@ -131,11 +141,77 @@ class AimojiIME : InputMethodService() {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         for (c in letters) {
-            val b = keyButton(c.toString())
-            b.setOnClickListener { type(c.toString()) }
+            val label = if (uppercase) c.uppercase() else c.toString()
+            val b = keyButton(label)
+            val loc = intArrayOf(0, 0)
+            letterKeys.add(Triple(b, c, loc))
+            b.setOnTouchListener { view, ev -> handleGlide(view, c, ev) }
             row.addView(b)
         }
         keysContainer.addView(row)
+    }
+
+    private fun handleGlide(view: View, c: Char, ev: MotionEvent): Boolean {
+        return try {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    glidePath = c.toString()
+                    glideStart = System.currentTimeMillis()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val ch = nearestLetter(ev.rawX, ev.rawY)
+                    if (ch != null && glidePath.lastOrNull() != ch) glidePath += ch
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val quick = System.currentTimeMillis() - glideStart < 1800
+                    if (glidePath.length >= 3 && quick) commitGlide(glidePath)
+                    else type(c.toString())
+                    true
+                }
+                else -> false
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun nearestLetter(x: Float, y: Float): Char? {
+        var best: Char? = null
+        var bestDist = Float.MAX_VALUE
+        for (item in letterKeys) {
+            val b = item.first
+            val loc = item.third
+            try {
+                b.getLocationOnScreen(loc)
+                val cx = loc[0] + b.width / 2f
+                val cy = loc[1] + b.height / 2f
+                val dx = x - cx
+                val dy = y - cy
+                val dist = dx * dx + dy * dy
+                if (dist < bestDist) { bestDist = dist; best = item.second }
+            } catch (e: Exception) {}
+        }
+        return if (bestDist <= dp(38) * dp(38)) best else null
+    }
+
+    private fun commitGlide(path: String) {
+        try {
+            val word = guessWord(path)
+            buzz()
+            currentInputConnection?.commitText(word + " ", 1)
+        } catch (e: Exception) {}
+    }
+
+    private fun guessWord(path: String): String {
+        val p = path.lowercase()
+        val exact = wordBank.firstOrNull { it.startsWith(p) }
+        if (exact != null) return if (uppercase) exact.uppercase() else exact
+        val first = p.firstOrNull() ?: return p
+        val near = wordBank.firstOrNull { it.startsWith(first.toString()) && it.length >= p.length - 1 }
+        val word = near ?: p
+        return if (uppercase) word.uppercase() else word
     }
 
     private fun recentEmojis(): List<String> {
