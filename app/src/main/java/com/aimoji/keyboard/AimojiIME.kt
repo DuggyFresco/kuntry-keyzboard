@@ -143,6 +143,9 @@ class AimojiIME : InputMethodService() {
         for (c in letters) {
             val label = if (uppercase) c.uppercase() else c.toString()
             val b = keyButton(label)
+            val lp = LinearLayout.LayoutParams(0, dp(ThemeConfig.keyHeightDp), 1f)
+            lp.setMargins(1, 2, 1, 2)
+            b.layoutParams = lp
             val loc = intArrayOf(0, 0)
             letterKeys.add(Triple(b, c, loc))
             b.setOnTouchListener { view, ev -> handleGlide(view, c, ev) }
