@@ -3,6 +3,8 @@ package com.aimoji.keyboard
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.MotionEvent
@@ -23,6 +25,9 @@ class AimojiIME : InputMethodService() {
     private val letterKeys = mutableListOf<Triple<Button, Char, IntArray>>()
     private var glidePath = ""
     private var glideStart = 0L
+    private val handler = Handler(Looper.getMainLooper())
+    private var deleteRunnable: Runnable? = null
+    private var deleteDelay = 120L
     private val wordBank = listOf(
         "blessed","kuntry","country","family","love","howdy","truck","music","party",
         "fixin","yall","yall","amen","jesus","friday","night","hello","thanks","please",
@@ -40,7 +45,7 @@ class AimojiIME : InputMethodService() {
         buildEmojis()
         wire(v, R.id.btnEmoji) { toggleMode() }
         wire(v, R.id.btnSpace) { type(" ") }
-        wire(v, R.id.btnDelete) { deleteOne() }
+        setupDelete(v)
         wire(v, R.id.btnReturn) { newline() }
         wire(v, R.id.btnShift) { uppercase = !uppercase; buildQwerty() }
         wire(v, R.id.btnGear) { openSettings() }
@@ -78,6 +83,50 @@ class AimojiIME : InputMethodService() {
             currentInputConnection?.commitText(text, 1)
             if (uppercase) { uppercase = false; buildQwerty() }
         } catch (e: Exception) {}
+    }
+
+
+    private fun setupDelete(root: View) {
+        try {
+            root.findViewById<Button>(R.id.btnDelete).setOnTouchListener { _, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        deleteOne()
+                        deleteDelay = 120L
+                        scheduleDelete()
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        stopDelete()
+                        true
+                    }
+                    else -> true
+                }
+            }
+        } catch (e: Exception) {}
+    }
+
+    private fun scheduleDelete() {
+        stopDelete()
+        val r = object : Runnable {
+            override fun run() {
+                deleteOne()
+                if (deleteDelay > 30L) deleteDelay -= 8L
+                handler.postDelayed(this, deleteDelay)
+            }
+        }
+        deleteRunnable = r
+        handler.postDelayed(r, 380L)
+    }
+
+    private fun stopDelete() {
+        deleteRunnable?.let { handler.removeCallbacks(it) }
+        deleteRunnable = null
+    }
+
+    override fun onFinishInput() {
+        stopDelete()
+        super.onFinishInput()
     }
 
     private fun deleteOne() {
