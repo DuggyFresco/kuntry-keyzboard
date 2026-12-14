@@ -188,6 +188,33 @@ class MainActivity : Activity() {
         })
         root.addView(test)
 
+        val diag = card()
+        diag.addView(heading("Swipe diagnostics"))
+        diag.addView(body("Swipe a word, then share the last trace with support to improve recognition."))
+        val share = Button(this).apply {
+            text = "Share last swipe trace"
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor("#2A2A2A"))
+            }
+        }
+        share.setOnClickListener {
+            val trace = getSharedPreferences("aimoji", Context.MODE_PRIVATE)
+                .getString("last_swipe_trace", "")
+            if (trace.isNullOrEmpty()) {
+                Toast.makeText(this, "No swipe recorded yet", Toast.LENGTH_SHORT).show()
+            } else {
+                val i = android.content.Intent(android.content.Intent.ACTION_SEND)
+                i.type = "text/plain"
+                i.putExtra(android.content.Intent.EXTRA_SUBJECT, "Kuntry Keyzboard swipe trace")
+                i.putExtra(android.content.Intent.EXTRA_TEXT, trace)
+                startActivity(android.content.Intent.createChooser(i, "Share swipe trace"))
+            }
+        }
+        diag.addView(share)
+        root.addView(diag)
+
         root.addView(TextView(this).apply {
             text = "Kuntry Keyzboard 3.9  •  Your typing stays on your phone."
             textSize = 11f
