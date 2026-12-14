@@ -189,7 +189,7 @@ class MainActivity : Activity() {
         root.addView(test)
 
         root.addView(TextView(this).apply {
-            text = "Kuntry Keyzboard 2.9  •  Your typing stays on your phone."
+            text = "Kuntry Keyzboard 3.9  •  Your typing stays on your phone."
             textSize = 11f
             setTextColor(Color.parseColor("#77828A"))
             gravity = Gravity.CENTER
