@@ -24,7 +24,10 @@ object ThemeConfig {
         "Carolina" to Pair("#0A0A0A", "#4B9CD3"),
         "Sky" to Pair("#0A1628", "#87CEEB"),
         "Kuntry Red" to Pair("#0A0A0A", "#C41E3A"),
-        "Carolina Ice" to Pair("#EAF6FD", "#4B9CD3")
+        "Carolina Ice" to Pair("#EAF6FD", "#4B9CD3"),
+        "Violet" to Pair("#0D0618", "#8A2BE2"),
+        "Psychedelic Purple" to Pair("#12001F", "#B026FF"),
+        "Bright Purple" to Pair("#0A0A0A", "#D500F9")
     )
 
     fun load(c: Context) {
