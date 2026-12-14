@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
@@ -40,7 +41,7 @@ class AimojiIME : InputMethodService() {
     private lateinit var emojiRow: GridView
     private var emojiMode = false
     private var rootView: View? = null
-    private var feedbackView: KeyFeedbackView? = null
+    private var feedbackView: KeyFeedbackDrawable? = null
     private var suggestRow: LinearLayout? = null
     private var lastWordLen = 0
     private var preview: PopupWindow? = null
@@ -98,12 +99,8 @@ class AimojiIME : InputMethodService() {
         setupDelete(v)
         styleBottom(v)
         updateShift()
-        val fb = KeyFeedbackView(this)
-        try {
-            val decor = window?.window?.decorView as? FrameLayout
-            decor?.addView(fb, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        } catch (e: Exception) {}
+        val fb = KeyFeedbackDrawable(this, v)
+        try { v.overlay.add(fb) } catch (e: Exception) {}
         feedbackView = fb
         return v
     }
@@ -972,7 +969,7 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {}
     }
 
-    private inner class KeyFeedbackView(ctx: Context) : View(ctx) {
+    private inner class KeyFeedbackDrawable(ctx: Context, private val host: View) : Drawable() {
         private val pts = ArrayList<FloatArray>()
         private var ch: Char? = null
         private var fx = 0f
@@ -987,7 +984,7 @@ class AimojiIME : InputMethodService() {
         private val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
-            textSize = dp(30).toFloat()
+            textSize = dp(28).toFloat()
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
         private val rect = RectF()
@@ -1000,20 +997,19 @@ class AimojiIME : InputMethodService() {
             fx = x
             fy = y
             kw = keyWidth.toFloat()
-            invalidate()
+            invalidateSelf()
         }
 
         fun clear() {
             pts.clear()
             ch = null
-            invalidate()
+            invalidateSelf()
         }
 
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
+        override fun draw(canvas: Canvas) {
             if (pts.size < 2 && ch == null) return
             val loc = IntArray(2)
-            getLocationOnScreen(loc)
+            host.getLocationOnScreen(loc)
             val accent = ThemeConfig.accentHex.toColorInt()
             stroke.color = Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent))
             path.reset()
@@ -1026,8 +1022,8 @@ class AimojiIME : InputMethodService() {
             canvas.drawPath(path, stroke)
             val c = ch ?: return
             val w = kw.coerceAtLeast(dp(36).toFloat())
-            val h = dp(56).toFloat()
-            val left = (fx - loc[0] - w / 2f).coerceIn(0f, width - w)
+            val h = dp(54).toFloat()
+            val left = (fx - loc[0] - w / 2f).coerceIn(0f, (bounds.width() - w).coerceAtLeast(0f))
             val top = (fy - loc[1] - h - dp(10)).coerceAtLeast(0f)
             rect.set(left, top, left + w, top + h)
             bubble.color = accent
@@ -1038,5 +1034,10 @@ class AimojiIME : InputMethodService() {
             val baseline = rect.centerY() - (text.descent() + text.ascent()) / 2f
             canvas.drawText(label, rect.centerX(), baseline, text)
         }
+
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
     }
 }
