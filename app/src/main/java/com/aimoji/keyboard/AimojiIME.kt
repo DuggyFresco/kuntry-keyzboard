@@ -388,6 +388,23 @@ class AimojiIME : InputMethodService() {
         return map
     }
 
+    private fun dtw(a: List<FloatArray>, b: List<FloatArray>): Double {
+        if (a.isEmpty() || b.isEmpty()) return Double.MAX_VALUE
+        var prev = DoubleArray(b.size + 1) { Double.MAX_VALUE }
+        prev[0] = 0.0
+        for (i in 1..a.size) {
+            val cur = DoubleArray(b.size + 1) { Double.MAX_VALUE }
+            for (j in 1..b.size) {
+                val dx = (a[i - 1][0] - b[j - 1][0]).toDouble()
+                val dy = (a[i - 1][1] - b[j - 1][1]).toDouble()
+                val cost = kotlin.math.sqrt(dx * dx + dy * dy)
+                cur[j] = cost + minOf(prev[j], cur[j - 1], prev[j - 1])
+            }
+            prev = cur
+        }
+        return prev[b.size]
+    }
+
     private fun rankWords(path: String): List<String> {
         val letters = buildString {
             for (ch in path.lowercase()) if (lastOrNull() != ch) append(ch)
@@ -428,21 +445,15 @@ class AimojiIME : InputMethodService() {
                 wPoints.add(c)
             }
             if (missing) continue
-            val ideal = samplePath(wPoints, 16)
-            var dist = 0.0
             var idealLen = 0.0
-            for (i in 0 until 16) {
-                val dx = (actual[i][0] - ideal[i][0]).toDouble()
-                val dy = (actual[i][1] - ideal[i][1]).toDouble()
-                dist += kotlin.math.sqrt(dx * dx + dy * dy)
-                if (i > 0) {
-                    val ix = (ideal[i][0] - ideal[i - 1][0]).toDouble()
-                    val iy = (ideal[i][1] - ideal[i - 1][1]).toDouble()
-                    idealLen += kotlin.math.sqrt(ix * ix + iy * iy)
-                }
+            for (i in 1 until wPoints.size) {
+                val ix = (wPoints[i][0] - wPoints[i - 1][0]).toDouble()
+                val iy = (wPoints[i][1] - wPoints[i - 1][1]).toDouble()
+                idealLen += kotlin.math.sqrt(ix * ix + iy * iy)
             }
-            val shape = dist / 16.0 / kbWidth
-            val lenPenalty = kotlin.math.abs(actualLen - idealLen) / kbWidth
+            val dtwDist = dtw(actual, wPoints) / kotlin.math.max(actual.size, wPoints.size)
+            val shape = dtwDist / kbWidth
+            val lenPenalty = if (idealLen < 1.0) 0.0 else kotlin.math.abs(actualLen / idealLen - 1.0)
             val endPenalty = if (w.last() == last) 0.0 else {
                 val a = centers[last]
                 val b = centers[w.last()]
@@ -455,11 +466,11 @@ class AimojiIME : InputMethodService() {
             val charSupport = l.toDouble() / letters.length
             var score = if (shortSwipe) {
                 val lengthScore = kotlin.math.abs(w.length - 2) * 0.35
-                shape * 1.2 + lenPenalty * 0.8 + lengthScore + endPenalty + (1.0 - charSupport) * 0.05 + idx * 0.0000002
+                shape * 1.4 + lenPenalty * 0.6 + lengthScore + endPenalty + (1.0 - charSupport) * 0.05 + idx * 0.0000002
             } else {
                 val expectedLen = (actualLen / (kbWidth / 10f)).coerceIn(2.0, 14.0)
                 val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.30
-                shape * 1.8 + lenPenalty * 1.2 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
+                shape * 2.2 + lenPenalty * 0.9 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             }
             if (w.length <= 3 && w.last() == last &&
                 (endpointSpan < kbWidth * 0.45 || straightness < 1.22)) {
