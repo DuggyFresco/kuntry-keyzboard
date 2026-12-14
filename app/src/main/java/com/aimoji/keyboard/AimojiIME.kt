@@ -30,6 +30,7 @@ class AimojiIME : InputMethodService() {
     private val letterKeys = mutableListOf<Triple<Button, Char, IntArray>>()
     private var glidePath = ""
     private var glideStart = 0L
+    private val glidePoints = mutableListOf<FloatArray>()
 
     private val handler = Handler(Looper.getMainLooper())
     private var deleteRunnable: Runnable? = null
@@ -184,12 +185,17 @@ class AimojiIME : InputMethodService() {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     glidePath = c.toString()
+                    glidePoints.clear()
+                    glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
                     glideStart = System.currentTimeMillis()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val ch = nearestLetter(ev.rawX, ev.rawY)
-                    if (ch != null && glidePath.lastOrNull() != ch) glidePath += ch
+                    if (ch != null && glidePath.lastOrNull() != ch) {
+                        glidePath += ch
+                        glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -221,7 +227,7 @@ class AimojiIME : InputMethodService() {
                 if (dist < bestDist) { bestDist = dist; best = item.second }
             } catch (e: Exception) {}
         }
-        return if (bestDist <= dp(40) * dp(40)) best else null
+        return if (bestDist <= dp(32) * dp(32)) best else null
     }
 
     private fun commitGlide(path: String) {
@@ -245,6 +251,36 @@ class AimojiIME : InputMethodService() {
         return dp[b.length]
     }
 
+    private fun samplePath(points: List<FloatArray>, n: Int): List<FloatArray> {
+        if (points.isEmpty()) return emptyList()
+        if (points.size == 1) return List(n) { points[0] }
+        val out = ArrayList<FloatArray>(n)
+        for (i in 0 until n) {
+            val t = i.toFloat() / (n - 1) * (points.size - 1)
+            val lo = t.toInt().coerceIn(0, points.size - 1)
+            val hi = (lo + 1).coerceAtMost(points.size - 1)
+            val f = t - lo
+            out.add(floatArrayOf(
+                points[lo][0] + (points[hi][0] - points[lo][0]) * f,
+                points[lo][1] + (points[hi][1] - points[lo][1]) * f
+            ))
+        }
+        return out
+    }
+
+    private fun keyCenters(): Map<Char, FloatArray> {
+        val map = HashMap<Char, FloatArray>()
+        for (item in letterKeys) {
+            try {
+                val b = item.first
+                val loc = item.third
+                b.getLocationOnScreen(loc)
+                map.putIfAbsent(item.second, floatArrayOf(loc[0] + b.width / 2f, loc[1] + b.height / 2f))
+            } catch (e: Exception) {}
+        }
+        return map
+    }
+
     private fun guessWord(path: String): String {
         val p = path.lowercase()
         val letters = buildString {
@@ -253,26 +289,39 @@ class AimojiIME : InputMethodService() {
         if (letters.length < 2) return if (uppercase) letters.uppercase() else letters
         val first = letters[0]
         val last = letters[letters.length - 1]
+        val centers = keyCenters()
+        val actual = samplePath(glidePoints, 12)
+        val kbWidth = (rootView?.width ?: 1).toFloat().coerceAtLeast(1f)
         var best: String? = null
-        var bestAny: String? = null
-        var bestScore = -1000000
-        var bestAnyScore = -1000000
+        var bestScore = Double.MAX_VALUE
         for ((idx, w) in dictionary.withIndex()) {
             if (w[0] != first) continue
-            if (kotlin.math.abs(w.length - letters.length) > 5) continue
+            if (kotlin.math.abs(w.length - letters.length) > 4) continue
             val l = lcs(letters, w)
-            if (l < 2) continue
-            val endMatch = w.last() == last
-            val score = l * 12 - kotlin.math.abs(w.length - letters.length) * 3 -
-                (letters.length - l) * 2 - (w.length - l) + if (endMatch) 8 else -8 - idx / 1200
-            if (score > bestAnyScore) { bestAnyScore = score; bestAny = w }
-            if (!endMatch) continue
-            if (score > bestScore) { bestScore = score; best = w }
+            if (l < letters.length / 2) continue
+            val wPoints = ArrayList<FloatArray>(w.length)
+            var missing = false
+            for (ch in w) {
+                val c = centers[ch]
+                if (c == null) { missing = true; break }
+                wPoints.add(c)
+            }
+            if (missing) continue
+            val ideal = samplePath(wPoints, 12)
+            var dist = 0.0
+            for (i in 0 until 12) {
+                val dx = (actual[i][0] - ideal[i][0]).toDouble()
+                val dy = (actual[i][1] - ideal[i][1]).toDouble()
+                dist += kotlin.math.sqrt(dx * dx + dy * dy)
+            }
+            val shape = dist / 12.0 / kbWidth
+            val charPenalty = (letters.length - l) * 0.05 + (w.length - l) * 0.015
+            val endPenalty = if (w.last() == last) 0.0 else 0.35
+            val freq = idx * 0.0000015
+            val score = shape * 1.5 + charPenalty * 1.4 + endPenalty + freq
+            if (score < bestScore) { bestScore = score; best = w }
         }
-        val chosen = best ?: bestAny
-        if (chosen == null) return if (uppercase) letters.uppercase() else letters
-        val similarity = lcs(letters, chosen) * 2.0 / (letters.length + chosen.length)
-        val word = if (similarity >= 0.5) chosen else letters
+        val word = best ?: letters
         return if (uppercase) word.uppercase() else word
     }
 
