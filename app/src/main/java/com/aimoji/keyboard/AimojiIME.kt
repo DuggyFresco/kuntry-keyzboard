@@ -143,9 +143,9 @@ class AimojiIME : InputMethodService() {
             keysContainer.removeAllViews()
             letterKeys.clear()
             if (ThemeConfig.showNumberRow) keysContainer.addView(numberStrip())
-            addLetterRow("qwertyuiop")
-            addLetterRow("asdfghjkl")
-            addLetterRow("zxcvbnm")
+            addLetterRow("qwertyuiop", 0f)
+            addLetterRow("asdfghjkl", 0.5f)
+            addLetterRow("zxcvbnm", 1.5f)
         } catch (e: Exception) {}
     }
 
@@ -182,9 +182,14 @@ class AimojiIME : InputMethodService() {
         return scroll
     }
 
-    private fun addLetterRow(letters: String) {
+    private fun addLetterRow(letters: String, offset: Float) {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
+        if (offset > 0f) {
+            val spacer = View(this)
+            spacer.layoutParams = LinearLayout.LayoutParams(0, dp(ThemeConfig.keyHeightDp), offset)
+            row.addView(spacer)
+        }
         for (c in letters) {
             val label = if (uppercase) c.uppercase() else c.toString()
             val b = keyButton(label)
@@ -195,6 +200,11 @@ class AimojiIME : InputMethodService() {
             letterKeys.add(Triple(b, c, loc))
             b.setOnTouchListener { view, ev -> handleGlide(view, c, ev) }
             row.addView(b)
+        }
+        if (offset > 0f) {
+            val spacer = View(this)
+            spacer.layoutParams = LinearLayout.LayoutParams(0, dp(ThemeConfig.keyHeightDp), offset)
+            row.addView(spacer)
         }
         keysContainer.addView(row)
     }
@@ -469,7 +479,7 @@ class AimojiIME : InputMethodService() {
                 shape * 1.4 + lenPenalty * 0.6 + lengthScore + endPenalty + (1.0 - charSupport) * 0.05 + idx * 0.0000002
             } else {
                 val expectedLen = (actualLen / (kbWidth / 10f)).coerceIn(2.0, 14.0)
-                val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.30
+                val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.06
                 shape * 2.2 + lenPenalty * 0.9 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             }
             if (w.length <= 3 && w.last() == last &&
