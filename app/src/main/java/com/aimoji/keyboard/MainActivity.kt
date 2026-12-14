@@ -129,18 +129,23 @@ class MainActivity : Activity() {
         val colors = card()
         colors.addView(heading("Colors"))
         colors.addView(body("Pick a Kuntry palette. Your keyboard updates the next time it opens."))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row = GridLayout(this).apply { columnCount = 3 }
         for ((name, pair) in ThemeConfig.themes) {
             val b = Button(this).apply {
                 text = name
-                textSize = 11f
+                textSize = 10f
                 setTextColor(Color.WHITE)
+                setPadding(dp(2), 0, dp(2), 0)
                 background = GradientDrawable().apply {
                     cornerRadius = dp(10).toFloat()
                     setColor(Color.parseColor(pair.second))
                 }
-                val lp = LinearLayout.LayoutParams(0, dp(52), 1f)
-                lp.setMargins(dp(3), 0, dp(3), 0)
+                val lp = GridLayout.LayoutParams()
+                lp.width = 0
+                lp.height = dp(52)
+                lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                lp.rowSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                lp.setMargins(dp(3), dp(3), dp(3), dp(3))
                 layoutParams = lp
             }
             b.setOnClickListener {
