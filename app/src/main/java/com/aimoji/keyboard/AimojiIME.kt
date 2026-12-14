@@ -329,7 +329,7 @@ class AimojiIME : InputMethodService() {
         var bestScore = Double.MAX_VALUE
         for ((idx, w) in dictionary.withIndex()) {
             if (w.length < 2 || w.length > 15) continue
-            if (w[0] != first || w.last() != last) continue
+            if (w[0] != first) continue
             val wPoints = ArrayList<FloatArray>(w.length)
             var missing = false
             for (ch in w) {
@@ -353,9 +353,12 @@ class AimojiIME : InputMethodService() {
             }
             val shape = dist / 16.0 / kbWidth
             val lenPenalty = kotlin.math.abs(actualLen - idealLen) / kbWidth
+            val expectedLen = (actualLen / (kbWidth / 10f)).coerceIn(2.0, 14.0)
+            val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.30
+            val endPenalty = if (w.last() == last) 0.0 else 0.40
             val l = lcs(letters, w)
             val charSupport = if (letters.isEmpty()) 0.0 else l.toDouble() / letters.length
-            val score = shape * 2.0 + lenPenalty * 1.6 + (1.0 - charSupport) * 0.25 + idx * 0.0000002
+            val score = shape * 1.8 + lenPenalty * 1.2 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             if (score < bestScore) { bestScore = score; best = w }
         }
         val word = best ?: (glideEndChar?.let { first.toString() + it } ?: letters)
