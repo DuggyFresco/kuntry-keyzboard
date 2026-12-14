@@ -39,6 +39,7 @@ class AimojiIME : InputMethodService() {
             v.findViewById<View>(R.id.kbRoot).setBackgroundResource(R.drawable.kb_bg)
         } catch (e: Exception) {}
         buildQwerty()
+        addPunctuationRow(v)
         buildEmojis()
         wire(v, R.id.btnEmoji) { toggleMode() }
         wire(v, R.id.btnSpace) { type(" ") }
@@ -116,6 +117,25 @@ class AimojiIME : InputMethodService() {
             addLetterRow("qwertyuiop")
             addLetterRow("asdfghjkl")
             addLetterRow("zxcvbnm")
+        } catch (e: Exception) {}
+    }
+
+
+    private fun addPunctuationRow(root: View) {
+        try {
+            val container = root.findViewById<LinearLayout>(R.id.kbRoot)
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val keys = listOf(",", ".", "?", "!", "'", """, "-")
+            for (ch in keys) {
+                val b = keyButton(ch)
+                val lp = LinearLayout.LayoutParams(0, dp(44), 1f)
+                lp.setMargins(1, 2, 1, 2)
+                b.layoutParams = lp
+                b.textSize = 20f
+                b.setOnClickListener { type(ch) }
+                row.addView(b)
+            }
+            container.addView(row, (container.childCount - 1).coerceAtLeast(0))
         } catch (e: Exception) {}
     }
 
