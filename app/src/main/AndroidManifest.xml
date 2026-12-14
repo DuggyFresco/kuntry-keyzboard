@@ -8,18 +8,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ColorsActivity" android:exported="true" android:label="Kuntry Colors">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-        <activity android:name=".FontsActivity" android:exported="true" android:label="Kuntry Fonts">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+        <activity android:name=".ColorsActivity" android:exported="false" />
+        <activity android:name=".FontsActivity" android:exported="false" />
         <activity android:name=".AvatarActivity" android:exported="true" />
         <service android:name=".AimojiIME"
             android:permission="android.permission.BIND_INPUT_METHOD"
