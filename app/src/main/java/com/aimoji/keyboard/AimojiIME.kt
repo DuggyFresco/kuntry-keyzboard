@@ -54,7 +54,9 @@ class AimojiIME : InputMethodService() {
     private val wordBank = listOf(
         "blessed", "kuntry", "country", "family", "love", "howdy", "truck", "music",
         "party", "fixin", "yall", "amen", "jesus", "friday", "night", "hello", "thanks",
-        "please", "good", "morning", "tonight", "friend", "forever", "carolina", "texas"
+        "please", "good", "morning", "tonight", "friend", "forever", "carolina", "texas",
+        "hi", "me", "go", "my", "we", "he", "be", "do", "so", "to", "up", "us", "it", "is",
+        "in", "on", "at", "as", "an", "or", "of", "if", "no", "by", "oh", "ok"
     )
 
     override fun onCreateInputView(): View {
@@ -402,10 +404,12 @@ class AimojiIME : InputMethodService() {
             val dy = (actual[i][1] - actual[i - 1][1]).toDouble()
             actualLen += kotlin.math.sqrt(dx * dx + dy * dy)
         }
+        val shortSwipe = actualLen < kbWidth * 0.55 && letters.length <= 8
         val scored = ArrayList<Pair<Double, String>>()
         for ((idx, w) in dictionary.withIndex()) {
             if (w.length < 2 || w.length > 15) continue
             if (w[0] != first) continue
+            if (shortSwipe && w.length > 3) continue
             val wPoints = ArrayList<FloatArray>(w.length)
             var missing = false
             for (ch in w) {
@@ -429,12 +433,24 @@ class AimojiIME : InputMethodService() {
             }
             val shape = dist / 16.0 / kbWidth
             val lenPenalty = kotlin.math.abs(actualLen - idealLen) / kbWidth
-            val expectedLen = (actualLen / (kbWidth / 10f)).coerceIn(2.0, 14.0)
-            val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.30
-            val endPenalty = if (w.last() == last) 0.0 else 0.40
+            val endPenalty = if (w.last() == last) 0.0 else {
+                val a = centers[last]
+                val b = centers[w.last()]
+                val adjacent = a != null && b != null && kotlin.math.sqrt(
+                    (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])
+                ) < kbWidth / 10f * 1.7f
+                if (adjacent) 0.10 else 0.40
+            }
             val l = lcs(letters, w)
             val charSupport = l.toDouble() / letters.length
-            val score = shape * 1.8 + lenPenalty * 1.2 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
+            val score = if (shortSwipe) {
+                val lengthScore = kotlin.math.abs(w.length - 2) * 0.35
+                shape * 1.2 + lenPenalty * 0.8 + lengthScore + endPenalty + (1.0 - charSupport) * 0.05 + idx * 0.0000002
+            } else {
+                val expectedLen = (actualLen / (kbWidth / 10f)).coerceIn(2.0, 14.0)
+                val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.30
+                shape * 1.8 + lenPenalty * 1.2 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
+            }
             scored.add(Pair(score, w))
         }
         scored.sortBy { it.first }
