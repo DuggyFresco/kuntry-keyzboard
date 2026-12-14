@@ -29,6 +29,7 @@ class AimojiIME : InputMethodService() {
     private var shiftLocked = false
     private var lastSpaceTime = 0L
     private var lastWasSpace = false
+    private val learnedWords = mutableSetOf<String>()
     private lateinit var keysContainer: LinearLayout
     private lateinit var emojiRow: GridView
     private var emojiMode = false
@@ -69,6 +70,9 @@ class AimojiIME : InputMethodService() {
         keysContainer = v.findViewById(R.id.keysContainer)
         emojiRow = v.findViewById(R.id.emojiGrid)
         ThemeConfig.load(this)
+        try {
+            learnedWords.addAll(getSharedPreferences("aimoji", MODE_PRIVATE).getStringSet("swipe_learned", emptySet()) ?: emptySet())
+        } catch (e: Exception) {}
 
         try {
             v.findViewById<View>(R.id.kbRoot).setBackgroundColor(ThemeConfig.bgHex.toColorInt())
@@ -578,9 +582,10 @@ class AimojiIME : InputMethodService() {
                 shape * 1.4 + lenPenalty * 0.6 + lengthScore + endPenalty + (1.0 - charSupport) * 0.05 + idx * 0.0000002
             } else {
                 val expectedLen = (actualLen / (kbWidth / 10f)).coerceIn(2.0, 14.0)
-                val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.06
+                val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.01
                 shape * 2.2 + lenPenalty * 0.9 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             }
+            if (learnedWords.contains(w)) score -= 0.8
             if (w.length <= 3 && w.last() == last &&
                 (endpointSpan < kbWidth * 0.45 || straightness < 1.22)) {
                 score -= 2.2
@@ -696,6 +701,11 @@ class AimojiIME : InputMethodService() {
             if (lastWordLen > 0) currentInputConnection?.deleteSurroundingText(lastWordLen, 0)
             currentInputConnection?.commitText(word + " ", 1)
             lastWordLen = word.length + 1
+            learnedWords.add(word)
+            try {
+                getSharedPreferences("aimoji", MODE_PRIVATE).edit()
+                    .putStringSet("swipe_learned", learnedWords).apply()
+            } catch (e: Exception) {}
             clearSuggestions()
         } catch (e: Exception) {}
     }
