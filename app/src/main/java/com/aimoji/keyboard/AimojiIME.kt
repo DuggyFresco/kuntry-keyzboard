@@ -404,7 +404,13 @@ class AimojiIME : InputMethodService() {
             val dy = (actual[i][1] - actual[i - 1][1]).toDouble()
             actualLen += kotlin.math.sqrt(dx * dx + dy * dy)
         }
-        val shortSwipe = actualLen < kbWidth * 0.55 && letters.length <= 8
+        val startCenter = centers[first]
+        val endCenter = centers[last]
+        val endpointSpan = if (startCenter != null && endCenter != null) kotlin.math.sqrt(
+            (startCenter[0] - endCenter[0]) * (startCenter[0] - endCenter[0]) +
+            (startCenter[1] - endCenter[1]) * (startCenter[1] - endCenter[1])
+        ) else kbWidth
+        val shortSwipe = endpointSpan < kbWidth * 0.45 && letters.length <= 9
         val scored = ArrayList<Pair<Double, String>>()
         for ((idx, w) in dictionary.withIndex()) {
             if (w.length < 2 || w.length > 15) continue
@@ -443,13 +449,16 @@ class AimojiIME : InputMethodService() {
             }
             val l = lcs(letters, w)
             val charSupport = l.toDouble() / letters.length
-            val score = if (shortSwipe) {
+            var score = if (shortSwipe) {
                 val lengthScore = kotlin.math.abs(w.length - 2) * 0.35
                 shape * 1.2 + lenPenalty * 0.8 + lengthScore + endPenalty + (1.0 - charSupport) * 0.05 + idx * 0.0000002
             } else {
                 val expectedLen = (actualLen / (kbWidth / 10f)).coerceIn(2.0, 14.0)
                 val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.30
                 shape * 1.8 + lenPenalty * 1.2 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
+            }
+            if (w.length <= 3 && w.last() == last && endpointSpan < kbWidth * 0.45) {
+                score -= 1.5
             }
             scored.add(Pair(score, w))
         }
