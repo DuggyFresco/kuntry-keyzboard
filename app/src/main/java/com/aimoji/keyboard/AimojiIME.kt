@@ -246,6 +246,19 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {}
     }
 
+    private fun lcs(a: String, b: String): Int {
+        val dp = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            var prev = 0
+            for (j in 1..b.length) {
+                val tmp = dp[j]
+                dp[j] = if (a[i - 1] == b[j - 1]) prev + 1 else maxOf(dp[j], dp[j - 1])
+                prev = tmp
+            }
+        }
+        return dp[b.length]
+    }
+
     private fun guessWord(path: String): String {
         val p = path.lowercase()
         val letters = buildString {
@@ -255,30 +268,25 @@ class AimojiIME : InputMethodService() {
         val first = letters[0]
         val last = letters[letters.length - 1]
         var best: String? = null
-        var bestScore = Int.MAX_VALUE
+        var bestAny: String? = null
+        var bestScore = -1000000
+        var bestAnyScore = -1000000
         for ((idx, w) in dictionary.withIndex()) {
             if (w[0] != first) continue
-            if (kotlin.math.abs(w.length - letters.length) > 6) continue
-            var i = 0
-            for (ch in letters) if (i < w.length && w[i] == ch) i++
-            val wordInPath = i == w.length
-            var j = 0
-            for (ch in w) if (j < letters.length && letters[j] == ch) j++
-            val pathInWord = j == letters.length
-            if (!wordInPath && !pathInWord) continue
-            val extras = (letters.length - w.length).coerceAtLeast(0)
-            val missing = (w.length - letters.length).coerceAtLeast(0)
-            var score = if (wordInPath) extras * 3 + missing else missing * 2 + extras
-            score += kotlin.math.abs(w.length - letters.length)
-            if (w.last() != last) score += 3
-            score += idx / 2500
-            if (w.length < 3) score += 20
-            if (score < bestScore) {
-                bestScore = score
-                best = w
-            }
+            if (kotlin.math.abs(w.length - letters.length) > 5) continue
+            val l = lcs(letters, w)
+            if (l < 2) continue
+            val endMatch = w.last() == last
+            val score = l * 12 - kotlin.math.abs(w.length - letters.length) * 3 -
+                (letters.length - l) * 2 - (w.length - l) + if (endMatch) 8 else -8 - idx / 1200
+            if (score > bestAnyScore) { bestAnyScore = score; bestAny = w }
+            if (!endMatch) continue
+            if (score > bestScore) { bestScore = score; best = w }
         }
-        val word = if (best != null && bestScore <= 24) best else letters
+        val similarity = if (best != null) lcs(letters, best!!) * 2.0 /
+            (letters.length + best!!.length) else 0.0
+        val pick = if (best != null && similarity >= 0.55) best else bestAny
+        val word = if (pick != null && similarity >= 0.45) pick else letters
         return if (uppercase) word.uppercase() else word
     }
 
