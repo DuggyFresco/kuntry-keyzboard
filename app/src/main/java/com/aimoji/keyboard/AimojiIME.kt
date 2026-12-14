@@ -68,7 +68,9 @@ class AimojiIME : InputMethodService() {
         "party", "fixin", "yall", "amen", "jesus", "friday", "night", "hello", "thanks",
         "please", "good", "morning", "tonight", "friend", "forever", "carolina", "texas",
         "hi", "me", "go", "my", "we", "he", "be", "do", "so", "to", "up", "us", "it", "is",
-        "in", "on", "at", "as", "an", "or", "of", "if", "no", "by", "oh", "ok"
+        "in", "on", "at", "as", "an", "or", "of", "if", "no", "by", "oh", "ok",
+        "let's", "don't", "can't", "won't", "isn't", "i'm", "you're", "we're",
+        "they're", "i'll", "we'll", "that's", "it's", "you'll", "he's", "she's"
     )
 
     override fun onCreateInputView(): View {
@@ -251,14 +253,14 @@ class AimojiIME : InputMethodService() {
         scroll.isHorizontalScrollBarEnabled = false
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        for (ch in "1234567890") {
-            val b = keyButton(ch.toString())
-            b.setOnClickListener { type(ch.toString()) }
-            row.addView(b)
-        }
         for (ch in listOf(",", ".", "?", "!", "'", "\"", "-")) {
             val b = keyButton(ch)
             b.setOnClickListener { type(ch) }
+            row.addView(b)
+        }
+        for (ch in "1234567890") {
+            val b = keyButton(ch.toString())
+            b.setOnClickListener { type(ch.toString()) }
             row.addView(b)
         }
         val paste = keyButton("\uD83D\uDCCB")
@@ -569,7 +571,7 @@ class AimojiIME : InputMethodService() {
         for ((idx, w) in dictionary.withIndex()) {
             if (w.length < 2 || w.length > 15) continue
             if (w[0] != first) continue
-            if (shortSwipe && w.length > 3) continue
+            if (shortSwipe && w.length > 3 && !w.contains("'")) continue
             val wPoints = ArrayList<FloatArray>(w.length)
             var missing = false
             for (ch in w) {
