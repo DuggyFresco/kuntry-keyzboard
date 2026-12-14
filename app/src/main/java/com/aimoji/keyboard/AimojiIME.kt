@@ -404,6 +404,10 @@ class AimojiIME : InputMethodService() {
             val dy = (actual[i][1] - actual[i - 1][1]).toDouble()
             actualLen += kotlin.math.sqrt(dx * dx + dy * dy)
         }
+        val directX = (actual.first()[0] - actual.last()[0]).toDouble()
+        val directY = (actual.first()[1] - actual.last()[1]).toDouble()
+        val directDist = kotlin.math.sqrt(directX * directX + directY * directY).coerceAtLeast(1.0)
+        val straightness = actualLen / directDist
         val startCenter = centers[first]
         val endCenter = centers[last]
         val endpointSpan = if (startCenter != null && endCenter != null) kotlin.math.sqrt(
@@ -457,8 +461,9 @@ class AimojiIME : InputMethodService() {
                 val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.30
                 shape * 1.8 + lenPenalty * 1.2 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             }
-            if (w.length <= 3 && w.last() == last && endpointSpan < kbWidth * 0.45) {
-                score -= 1.5
+            if (w.length <= 3 && w.last() == last &&
+                (endpointSpan < kbWidth * 0.45 || straightness < 1.22)) {
+                score -= 2.2
             }
             scored.add(Pair(score, w))
         }
