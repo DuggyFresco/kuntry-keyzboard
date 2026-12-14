@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.ArrayAdapter
@@ -17,6 +18,8 @@ import android.widget.Button
 import android.widget.GridView
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.TextView
 import androidx.core.graphics.toColorInt
 
 class AimojiIME : InputMethodService() {
@@ -28,6 +31,8 @@ class AimojiIME : InputMethodService() {
     private var rootView: View? = null
     private var suggestRow: LinearLayout? = null
     private var lastWordLen = 0
+    private var preview: PopupWindow? = null
+    private var previewChar: Char? = null
 
     private val letterKeys = mutableListOf<Triple<Button, Char, IntArray>>()
     private var glidePath = ""
@@ -36,6 +41,8 @@ class AimojiIME : InputMethodService() {
     private var glideEndChar: Char? = null
     private var glideDownX = 0f
     private var glideDownY = 0f
+    private var glideLastX = 0f
+    private var glideLastY = 0f
 
     private val handler = Handler(Looper.getMainLooper())
     private var deleteRunnable: Runnable? = null
@@ -198,23 +205,27 @@ class AimojiIME : InputMethodService() {
                     glideEndChar = null
                     glideDownX = ev.rawX
                     glideDownY = ev.rawY
+                    glideLastX = ev.rawX
+                    glideLastY = ev.rawY
                     glidePoints.clear()
                     glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
                     glideStart = System.currentTimeMillis()
+                    showPreview(c)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val last = glidePoints.lastOrNull()
-                    if (last == null || kotlin.math.abs(ev.rawX - last[0]) + kotlin.math.abs(ev.rawY - last[1]) > dp(2)) {
-                        glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
-                    }
-                    val ch = nearestLetter(ev.rawX, ev.rawY)
-                    if (ch != null && glidePath.lastOrNull() != ch) glidePath += ch
+                    captureSegment(glideLastX, glideLastY, ev.rawX, ev.rawY)
+                    glideLastX = ev.rawX
+                    glideLastY = ev.rawY
+                    glidePath.lastOrNull()?.let { showPreview(it) }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
+                    captureSegment(glideLastX, glideLastY, ev.rawX, ev.rawY)
+                    glideLastX = ev.rawX
+                    glideLastY = ev.rawY
                     glideEndChar = nearestKeyAny(ev.rawX, ev.rawY)
+                    dismissPreview()
                     val dx = ev.rawX - glideDownX
                     val dy = ev.rawY - glideDownY
                     val moved = kotlin.math.sqrt(dx * dx + dy * dy)
@@ -228,6 +239,64 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {
             false
         }
+    }
+
+
+
+    private fun showPreview(ch: Char) {
+        try {
+            if (previewChar == ch) return
+            previewChar = ch
+            var anchor: Button? = null
+            for (item in letterKeys) if (item.second == ch) { anchor = item.first; break }
+            if (anchor == null) return
+            val loc = IntArray(2)
+            anchor.getLocationOnScreen(loc)
+            val tv = TextView(this)
+            tv.text = ch.uppercase()
+            tv.textSize = 26f
+            tv.gravity = Gravity.CENTER
+            tv.setTextColor(keyTextColor())
+            tv.background = keyDrawable()
+            val w = anchor.width
+            val h = dp(56)
+            if (preview == null) {
+                preview = PopupWindow(tv, w, h, false).apply {
+                    isOutsideTouchable = false
+                    isFocusable = false
+                }
+            } else {
+                preview!!.width = w
+                preview!!.height = h
+                preview!!.contentView = tv
+            }
+            preview!!.showAtLocation(anchor, Gravity.NO_GRAVITY, loc[0], loc[1] - h - dp(4))
+        } catch (e: Exception) {}
+    }
+
+    private fun dismissPreview() {
+        try {
+            preview?.dismiss()
+            preview = null
+            previewChar = null
+        } catch (e: Exception) {}
+    }
+
+    private fun captureSegment(x1: Float, y1: Float, x2: Float, y2: Float) {
+        try {
+            val dx = x2 - x1
+            val dy = y2 - y1
+            val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+            val steps = kotlin.math.max(1, (dist / dp(5)).toInt())
+            for (i in 1..steps) {
+                val f = i.toFloat() / steps
+                val x = x1 + dx * f
+                val y = y1 + dy * f
+                glidePoints.add(floatArrayOf(x, y))
+                val ch = nearestLetter(x, y)
+                if (ch != null && glidePath.lastOrNull() != ch) glidePath += ch
+            }
+        } catch (e: Exception) {}
     }
 
     private fun nearestKeyAny(x: Float, y: Float): Char? {
@@ -263,7 +332,7 @@ class AimojiIME : InputMethodService() {
                 if (dist < bestDist) { bestDist = dist; best = item.second }
             } catch (e: Exception) {}
         }
-        return if (bestDist <= dp(20) * dp(20)) best else null
+        return if (bestDist <= dp(30) * dp(30)) best else null
     }
 
     private fun commitGlide(path: String) {
@@ -555,6 +624,7 @@ class AimojiIME : InputMethodService() {
         super.onStartInputView(info, restarting)
         try {
             stopDelete()
+            dismissPreview()
             ThemeConfig.load(this)
             rootView?.findViewById<View>(R.id.kbRoot)?.setBackgroundColor(ThemeConfig.bgHex.toColorInt())
             buildQwerty()
