@@ -227,7 +227,7 @@ class AimojiIME : InputMethodService() {
                 if (dist < bestDist) { bestDist = dist; best = item.second }
             } catch (e: Exception) {}
         }
-        return if (bestDist <= dp(32) * dp(32)) best else null
+        return if (bestDist <= dp(20) * dp(20)) best else null
     }
 
     private fun commitGlide(path: String) {
@@ -296,6 +296,7 @@ class AimojiIME : InputMethodService() {
         var bestScore = Double.MAX_VALUE
         for ((idx, w) in dictionary.withIndex()) {
             if (w[0] != first) continue
+            if (letters.length <= 4 && w.length > letters.length) continue
             if (kotlin.math.abs(w.length - letters.length) > 4) continue
             val l = lcs(letters, w)
             if (l < letters.length / 2) continue
