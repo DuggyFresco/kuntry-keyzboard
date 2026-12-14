@@ -345,6 +345,25 @@ class AimojiIME : InputMethodService() {
         return if (bestDist <= dp(30) * dp(30)) best else null
     }
 
+
+    private fun saveTrace(path: String, ranked: List<String>) {
+        try {
+            val sb = StringBuilder()
+            sb.append("letters=").append(path).append("\n")
+            sb.append("end=").append(glideEndChar ?: '?').append("\n")
+            sb.append("points=")
+            var i = 0
+            while (i < glidePoints.size) {
+                val p = glidePoints[i]
+                sb.append(p[0].toInt()).append(",").append(p[1].toInt()).append(";")
+                i += 3
+            }
+            sb.append("\nranked=").append(ranked.take(8).joinToString("|"))
+            getSharedPreferences("aimoji", MODE_PRIVATE).edit()
+                .putString("last_swipe_trace", sb.toString()).apply()
+        } catch (e: Exception) {}
+    }
+
     private fun commitGlide(path: String) {
         try {
             val ranked = rankWords(path)
@@ -352,6 +371,7 @@ class AimojiIME : InputMethodService() {
             buzz()
             currentInputConnection?.commitText(word + " ", 1)
             lastWordLen = word.length + 1
+            saveTrace(path, ranked)
             showSuggestions(ranked, glidePath)
         } catch (e: Exception) {}
     }
