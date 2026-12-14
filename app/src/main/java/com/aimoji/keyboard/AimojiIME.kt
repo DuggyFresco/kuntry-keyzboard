@@ -3,6 +3,7 @@ package com.aimoji.keyboard
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -131,9 +132,9 @@ class AimojiIME : InputMethodService() {
         b.text = label
         b.textSize = 18f
         b.setTextColor(keyTextColor())
-        try { b.background = keyDrawable() } catch (e: Exception) {}
+        try { b.background = InsetDrawable(keyDrawable(), dp(1), 0, dp(1), 0) } catch (e: Exception) {}
         val lp = LinearLayout.LayoutParams(dp(46), dp(ThemeConfig.keyHeightDp))
-        lp.setMargins(2, 2, 2, 2)
+        lp.setMargins(0, 2, 0, 2)
         b.layoutParams = lp
         return b
     }
@@ -194,7 +195,7 @@ class AimojiIME : InputMethodService() {
             val label = if (uppercase) c.uppercase() else c.toString()
             val b = keyButton(label)
             val lp = LinearLayout.LayoutParams(0, dp(ThemeConfig.keyHeightDp), 1f)
-            lp.setMargins(1, 2, 1, 2)
+            lp.setMargins(0, 2, 0, 2)
             b.layoutParams = lp
             val loc = intArrayOf(0, 0)
             letterKeys.add(Triple(b, c, loc))
@@ -679,13 +680,42 @@ class AimojiIME : InputMethodService() {
         }
     }
 
+
+    private fun redKeyDrawable(): android.graphics.drawable.Drawable {
+        val r = dp(ThemeConfig.keyRadiusDp).toFloat()
+        val top = Color.parseColor("#E63950")
+        val bottom = Color.parseColor("#B0162E")
+        val normal = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, Color.parseColor("#C41E3A"), bottom)).apply {
+            cornerRadius = r
+            setStroke(dp(1), Color.parseColor("#FF8A9A"))
+        }
+        val pressed = GradientDrawable().apply {
+            cornerRadius = r
+            setColor(Color.parseColor("#8E1024"))
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(), normal)
+        }
+    }
+
     private fun styleBottom(v: View) {
         val ids = listOf(R.id.btnEmoji, R.id.btnShift, R.id.btnSpace, R.id.btnGear, R.id.btnDelete, R.id.btnReturn)
         for (id in ids) {
             try {
                 val b = v.findViewById<Button>(id)
-                b.background = keyDrawable()
-                b.setTextColor(keyTextColor())
+                if (id == R.id.btnReturn) {
+                    b.background = InsetDrawable(redKeyDrawable(), dp(1), 0, dp(1), 0)
+                    b.setTextColor(Color.WHITE)
+                    b.text = "Enter \u21B5"
+                    b.textSize = 15f
+                    val lp = b.layoutParams as LinearLayout.LayoutParams
+                    lp.weight = 1.6f
+                    b.layoutParams = lp
+                } else {
+                    b.background = InsetDrawable(keyDrawable(), dp(1), 0, dp(1), 0)
+                    b.setTextColor(keyTextColor())
+                }
             } catch (e: Exception) {}
         }
     }
