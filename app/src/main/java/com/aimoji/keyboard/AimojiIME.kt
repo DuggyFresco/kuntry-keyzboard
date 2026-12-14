@@ -31,6 +31,9 @@ class AimojiIME : InputMethodService() {
     private var glidePath = ""
     private var glideStart = 0L
     private val glidePoints = mutableListOf<FloatArray>()
+    private var glideEndChar: Char? = null
+    private var glideDownX = 0f
+    private var glideDownY = 0f
 
     private val handler = Handler(Looper.getMainLooper())
     private var deleteRunnable: Runnable? = null
@@ -185,22 +188,31 @@ class AimojiIME : InputMethodService() {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     glidePath = c.toString()
+                    glideEndChar = null
+                    glideDownX = ev.rawX
+                    glideDownY = ev.rawY
                     glidePoints.clear()
                     glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
                     glideStart = System.currentTimeMillis()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val ch = nearestLetter(ev.rawX, ev.rawY)
-                    if (ch != null && glidePath.lastOrNull() != ch) {
-                        glidePath += ch
+                    val last = glidePoints.lastOrNull()
+                    if (last == null || kotlin.math.abs(ev.rawX - last[0]) + kotlin.math.abs(ev.rawY - last[1]) > dp(2)) {
                         glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
                     }
+                    val ch = nearestLetter(ev.rawX, ev.rawY)
+                    if (ch != null && glidePath.lastOrNull() != ch) glidePath += ch
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    val quick = System.currentTimeMillis() - glideStart < 1800
-                    if (glidePath.length >= 3 && quick) commitGlide(glidePath)
+                    glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
+                    glideEndChar = nearestKeyAny(ev.rawX, ev.rawY)
+                    val dx = ev.rawX - glideDownX
+                    val dy = ev.rawY - glideDownY
+                    val moved = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val quick = System.currentTimeMillis() - glideStart < 2500
+                    if (moved > dp(24) && quick) commitGlide(glidePath)
                     else type(c.toString())
                     true
                 }
@@ -209,6 +221,23 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {
             false
         }
+    }
+
+    private fun nearestKeyAny(x: Float, y: Float): Char? {
+        var best: Char? = null
+        var bestDist = Float.MAX_VALUE
+        for (item in letterKeys) {
+            try {
+                val b = item.first
+                val loc = item.third
+                b.getLocationOnScreen(loc)
+                val dx = x - (loc[0] + b.width / 2f)
+                val dy = y - (loc[1] + b.height / 2f)
+                val dist = dx * dx + dy * dy
+                if (dist < bestDist) { bestDist = dist; best = item.second }
+            } catch (e: Exception) {}
+        }
+        return best
     }
 
     private fun nearestLetter(x: Float, y: Float): Char? {
@@ -282,24 +311,25 @@ class AimojiIME : InputMethodService() {
     }
 
     private fun guessWord(path: String): String {
-        val p = path.lowercase()
         val letters = buildString {
-            for (ch in p) if (lastOrNull() != ch) append(ch)
+            for (ch in path.lowercase()) if (lastOrNull() != ch) append(ch)
         }
-        if (letters.length < 2) return if (uppercase) letters.uppercase() else letters
-        val first = letters[0]
-        val last = letters[letters.length - 1]
+        val first = letters.firstOrNull() ?: return ""
+        val last = glideEndChar ?: letters.last()
         val centers = keyCenters()
-        val actual = samplePath(glidePoints, 12)
+        val actual = samplePath(glidePoints, 16)
         val kbWidth = (rootView?.width ?: 1).toFloat().coerceAtLeast(1f)
+        var actualLen = 0.0
+        for (i in 1 until actual.size) {
+            val dx = (actual[i][0] - actual[i - 1][0]).toDouble()
+            val dy = (actual[i][1] - actual[i - 1][1]).toDouble()
+            actualLen += kotlin.math.sqrt(dx * dx + dy * dy)
+        }
         var best: String? = null
         var bestScore = Double.MAX_VALUE
         for ((idx, w) in dictionary.withIndex()) {
-            if (w[0] != first) continue
-            if (letters.length <= 4 && w.length > letters.length) continue
-            if (kotlin.math.abs(w.length - letters.length) > 4) continue
-            val l = lcs(letters, w)
-            if (l < letters.length / 2) continue
+            if (w.length < 2 || w.length > 15) continue
+            if (w[0] != first || w.last() != last) continue
             val wPoints = ArrayList<FloatArray>(w.length)
             var missing = false
             for (ch in w) {
@@ -308,21 +338,27 @@ class AimojiIME : InputMethodService() {
                 wPoints.add(c)
             }
             if (missing) continue
-            val ideal = samplePath(wPoints, 12)
+            val ideal = samplePath(wPoints, 16)
             var dist = 0.0
-            for (i in 0 until 12) {
+            var idealLen = 0.0
+            for (i in 0 until 16) {
                 val dx = (actual[i][0] - ideal[i][0]).toDouble()
                 val dy = (actual[i][1] - ideal[i][1]).toDouble()
                 dist += kotlin.math.sqrt(dx * dx + dy * dy)
+                if (i > 0) {
+                    val ix = (ideal[i][0] - ideal[i - 1][0]).toDouble()
+                    val iy = (ideal[i][1] - ideal[i - 1][1]).toDouble()
+                    idealLen += kotlin.math.sqrt(ix * ix + iy * iy)
+                }
             }
-            val shape = dist / 12.0 / kbWidth
-            val charPenalty = (letters.length - l) * 0.05 + (w.length - l) * 0.015
-            val endPenalty = if (w.last() == last) 0.0 else 0.35
-            val freq = idx * 0.0000015
-            val score = shape * 1.5 + charPenalty * 1.4 + endPenalty + freq
+            val shape = dist / 16.0 / kbWidth
+            val lenPenalty = kotlin.math.abs(actualLen - idealLen) / kbWidth
+            val l = lcs(letters, w)
+            val charSupport = if (letters.isEmpty()) 0.0 else l.toDouble() / letters.length
+            val score = shape * 2.0 + lenPenalty * 1.6 + (1.0 - charSupport) * 0.25 + idx * 0.0000002
             if (score < bestScore) { bestScore = score; best = w }
         }
-        val word = best ?: letters
+        val word = best ?: (glideEndChar?.let { first.toString() + it } ?: letters)
         return if (uppercase) word.uppercase() else word
     }
 
