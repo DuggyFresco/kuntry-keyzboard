@@ -26,6 +26,8 @@ class AimojiIME : InputMethodService() {
     private lateinit var emojiRow: GridView
     private var emojiMode = false
     private var rootView: View? = null
+    private var suggestRow: LinearLayout? = null
+    private var lastWordLen = 0
 
     private val letterKeys = mutableListOf<Triple<Button, Char, IntArray>>()
     private var glidePath = ""
@@ -59,6 +61,7 @@ class AimojiIME : InputMethodService() {
             v.findViewById<View>(R.id.kbRoot).setBackgroundColor(ThemeConfig.bgHex.toColorInt())
         } catch (e: Exception) {}
 
+        setupSuggestionRow(v)
         buildQwerty()
         buildEmojis()
         wire(v, R.id.btnEmoji) { toggleMode() }
@@ -97,6 +100,7 @@ class AimojiIME : InputMethodService() {
 
     private fun type(s: String) {
         try {
+            clearSuggestions()
             buzz()
             val text = if (uppercase) s.uppercase() else s
             currentInputConnection?.commitText(text, 1)
@@ -105,7 +109,10 @@ class AimojiIME : InputMethodService() {
     }
 
     private fun newline() {
-        try { currentInputConnection?.commitText("\n", 1) } catch (e: Exception) {}
+        try {
+            clearSuggestions()
+            currentInputConnection?.commitText("\n", 1)
+        } catch (e: Exception) {}
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -261,9 +268,12 @@ class AimojiIME : InputMethodService() {
 
     private fun commitGlide(path: String) {
         try {
-            val word = guessWord(path)
+            val ranked = rankWords(path)
+            val word = ranked.firstOrNull() ?: guessWord(path)
             buzz()
             currentInputConnection?.commitText(word + " ", 1)
+            lastWordLen = word.length + 1
+            showSuggestions(ranked)
         } catch (e: Exception) {}
     }
 
@@ -310,11 +320,12 @@ class AimojiIME : InputMethodService() {
         return map
     }
 
-    private fun guessWord(path: String): String {
+    private fun rankWords(path: String): List<String> {
         val letters = buildString {
             for (ch in path.lowercase()) if (lastOrNull() != ch) append(ch)
         }
-        val first = letters.firstOrNull() ?: return ""
+        if (letters.isEmpty()) return emptyList()
+        val first = letters.first()
         val last = glideEndChar ?: letters.last()
         val centers = keyCenters()
         val actual = samplePath(glidePoints, 16)
@@ -325,8 +336,7 @@ class AimojiIME : InputMethodService() {
             val dy = (actual[i][1] - actual[i - 1][1]).toDouble()
             actualLen += kotlin.math.sqrt(dx * dx + dy * dy)
         }
-        var best: String? = null
-        var bestScore = Double.MAX_VALUE
+        val scored = ArrayList<Pair<Double, String>>()
         for ((idx, w) in dictionary.withIndex()) {
             if (w.length < 2 || w.length > 15) continue
             if (w[0] != first) continue
@@ -357,12 +367,22 @@ class AimojiIME : InputMethodService() {
             val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.30
             val endPenalty = if (w.last() == last) 0.0 else 0.40
             val l = lcs(letters, w)
-            val charSupport = if (letters.isEmpty()) 0.0 else l.toDouble() / letters.length
+            val charSupport = l.toDouble() / letters.length
             val score = shape * 1.8 + lenPenalty * 1.2 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
-            if (score < bestScore) { bestScore = score; best = w }
+            scored.add(Pair(score, w))
         }
-        val word = best ?: (glideEndChar?.let { first.toString() + it } ?: letters)
-        return if (uppercase) word.uppercase() else word
+        scored.sortBy { it.first }
+        val out = ArrayList<String>()
+        for (p in scored) {
+            if (!out.contains(p.second)) out.add(p.second)
+            if (out.size >= 8) break
+        }
+        return out
+    }
+
+    private fun guessWord(path: String): String {
+        val ranked = rankWords(path)
+        return if (ranked.isNotEmpty()) ranked[0] else (glideEndChar?.let { path.first().toString() + it } ?: path)
     }
 
     private fun pasteClipboard() {
@@ -387,6 +407,58 @@ class AimojiIME : InputMethodService() {
             cm.setPrimaryClip(android.content.ClipData.newPlainText("Kuntry Keyzboard", selected))
             buzz()
             android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {}
+    }
+
+
+    private fun setupSuggestionRow(root: View) {
+        try {
+            val container = root.findViewById<LinearLayout>(R.id.kbRoot)
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.visibility = View.GONE
+            row.setBackgroundColor(ThemeConfig.bgHex.toColorInt())
+            container.addView(row, 1)
+            suggestRow = row
+        } catch (e: Exception) {}
+    }
+
+    private fun clearSuggestions() {
+        try {
+            lastWordLen = 0
+            suggestRow?.visibility = View.GONE
+            suggestRow?.removeAllViews()
+        } catch (e: Exception) {}
+    }
+
+    private fun showSuggestions(words: List<String>) {
+        try {
+            val row = suggestRow ?: return
+            row.removeAllViews()
+            if (words.isEmpty()) { row.visibility = View.GONE; return }
+            for (w in words.take(6)) {
+                val b = Button(this)
+                b.text = w
+                b.textSize = 14f
+                b.setTextColor(keyTextColor())
+                b.background = keyDrawable()
+                b.setPadding(0, 0, 0, 0)
+                val lp = LinearLayout.LayoutParams(0, dp(42), 1f)
+                lp.setMargins(2, 2, 2, 2)
+                b.layoutParams = lp
+                b.setOnClickListener { replaceWith(w) }
+                row.addView(b)
+            }
+            row.visibility = View.VISIBLE
+        } catch (e: Exception) {}
+    }
+
+    private fun replaceWith(word: String) {
+        try {
+            if (lastWordLen > 0) currentInputConnection?.deleteSurroundingText(lastWordLen, 0)
+            currentInputConnection?.commitText(word + " ", 1)
+            lastWordLen = word.length + 1
+            clearSuggestions()
         } catch (e: Exception) {}
     }
 
@@ -428,7 +500,10 @@ class AimojiIME : InputMethodService() {
     }
 
     private fun deleteOne() {
-        try { currentInputConnection?.deleteSurroundingText(1, 0) } catch (e: Exception) {}
+        try {
+            clearSuggestions()
+            currentInputConnection?.deleteSurroundingText(1, 0)
+        } catch (e: Exception) {}
     }
 
     private fun blend(c: Int, other: Int, f: Float): Int {
