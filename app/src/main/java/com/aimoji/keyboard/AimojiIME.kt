@@ -484,6 +484,15 @@ class AimojiIME : InputMethodService() {
             if (!out.contains(p.second)) out.add(p.second)
             if (out.size >= 8) break
         }
+        if (straightness < 1.18 && endpointSpan < kbWidth * 0.60) {
+            val exact = dictionary.firstOrNull {
+                it.length == 2 && it[0] == first && it[1] == last
+            }
+            if (exact != null) {
+                out.remove(exact)
+                out.add(0, exact)
+            }
+        }
         return out
     }
 
@@ -543,26 +552,32 @@ class AimojiIME : InputMethodService() {
             val row = suggestRow ?: return
             row.removeAllViews()
             if (words.isEmpty()) { row.visibility = View.GONE; return }
-            val info = TextView(this)
-            info.text = "swiped: $seen"
-            info.textSize = 10f
-            info.setTextColor(android.graphics.Color.parseColor("#B8C4CC"))
-            info.setPadding(dp(6), 0, dp(6), 0)
-            info.gravity = Gravity.CENTER_VERTICAL
-            row.addView(info)
-            for (w in words.take(5)) {
+            val scroll = HorizontalScrollView(this)
+            scroll.isHorizontalScrollBarEnabled = false
+            val inner = LinearLayout(this)
+            inner.orientation = LinearLayout.HORIZONTAL
+            for (w in words.take(6)) {
                 val b = Button(this)
                 b.text = w
                 b.textSize = 14f
+                b.isAllCaps = false
+                b.maxLines = 1
                 b.setTextColor(keyTextColor())
                 b.background = keyDrawable()
-                b.setPadding(0, 0, 0, 0)
-                val lp = LinearLayout.LayoutParams(0, dp(42), 1f)
+                b.setPadding(dp(14), 0, dp(14), 0)
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(42)
+                )
                 lp.setMargins(2, 2, 2, 2)
                 b.layoutParams = lp
                 b.setOnClickListener { replaceWith(w) }
-                row.addView(b)
+                inner.addView(b)
             }
+            scroll.addView(inner)
+            row.addView(scroll, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+            ))
             row.visibility = View.VISIBLE
         } catch (e: Exception) {}
     }
