@@ -153,6 +153,16 @@ class MainActivity : Activity() {
             row.addView(b)
         }
         colors.addView(row)
+        val more = Button(this).apply {
+            text = "More colors"
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor("#2A2A2A"))
+            }
+        }
+        more.setOnClickListener { startActivity(android.content.Intent(this, ColorsActivity::class.java)) }
+        colors.addView(more)
         root.addView(colors)
 
         val test = card()
