@@ -33,9 +33,36 @@ class AimojiIME : InputMethodService() {
     private var deleteDelay = 120L
     private var rootView: View? = null
     private val wordBank = listOf(
-        "blessed","kuntry","country","family","love","howdy","truck","music","party",
-        "fixin","yall","yall","amen","jesus","friday","night","hello","thanks","please",
-        "good","morning","tonight","friend","forever","carolina","texas","kuntry"
+        "the","and","you","that","was","for","are","with","his","they",
+        "this","have","from","one","had","word","but","not","what","all",
+        "were","when","your","can","said","there","use","each","which","she",
+        "how","their","will","other","about","out","many","then","them","these",
+        "some","her","would","make","like","him","into","time","has","look",
+        "two","more","write","go","see","number","no","way","could","people",
+        "my","than","first","water","been","call","who","its","now","find",
+        "long","down","day","did","get","come","made","may","part","over",
+        "new","sound","take","only","little","work","know","place","year","live",
+        "me","back","give","most","very","after","thing","our","just","name",
+        "good","sentence","man","think","say","great","where","help","through","much",
+        "before","line","right","too","mean","old","any","same","tell","boy",
+        "follow","came","want","show","also","around","form","three","small","set",
+        "put","end","does","another","well","large","must","big","even","such",
+        "because","turn","here","why","ask","went","men","read","need","land",
+        "different","home","us","move","try","kind","hand","picture","again","change",
+        "off","play","spell","air","away","animal","house","point","page","letter",
+        "mother","answer","found","study","still","learn","should","America","world","high",
+        "every","near","add","food","between","own","below","country","plant","last",
+        "school","father","keep","tree","never","start","city","earth","eye","light",
+        "thought","head","under","story","saw","left","dont","few","while","along",
+        "might","close","something","seem","next","hard","open","example","begin","life",
+        "always","those","both","paper","together","got","group","often","run","important",
+        "until","children","side","feet","car","mile","night","walk","white","sea",
+        "began","grow","took","river","four","carry","state","once","book","hear",
+        "stop","without","second","later","miss","idea","enough","eat","face","watch",
+        "far","really","almost","let","above","girl","sometimes","mountains","cut","young",
+        "talk","soon","list","song","being","leave","family","it","blessed","kuntry",
+        "yall","fixin","howdy","truck","music","party","love","amen","jesus","friday",
+        "hello","thanks","please","morning","tonight","friend","forever","carolina","texas",
     )
 
     override fun onCreateInputView(): View {
@@ -321,11 +348,33 @@ class AimojiIME : InputMethodService() {
 
     private fun guessWord(path: String): String {
         val p = path.lowercase()
-        val exact = wordBank.firstOrNull { it.startsWith(p) }
-        if (exact != null) return if (uppercase) exact.uppercase() else exact
-        val first = p.firstOrNull() ?: return p
-        val near = wordBank.firstOrNull { it.startsWith(first.toString()) && it.length >= p.length - 1 }
-        val word = near ?: p
+        val letters = buildString {
+            for (ch in p) if (lastOrNull() != ch) append(ch)
+        }
+        if (letters.length < 2) return if (uppercase) letters.uppercase() else letters
+        val first = letters[0]
+        var best: String? = null
+        var bestScore = Int.MAX_VALUE
+        for (w in wordBank) {
+            if (w[0] != first) continue
+            var i = 0
+            for (ch in letters) if (i < w.length && w[i] == ch) i++
+            val matchedAll = i == w.length
+            val score: Int
+            if (matchedAll) {
+                score = (letters.length - w.length) * 2 + kotlin.math.abs(w.length - letters.length)
+            } else if (w.contains(letters)) {
+                score = (w.length - letters.length) + 4
+            } else {
+                continue
+            }
+            val adjusted = score + if (w.length < 3) 40 else 0
+            if (adjusted < bestScore) {
+                bestScore = adjusted
+                best = w
+            }
+        }
+        val word = best ?: letters
         return if (uppercase) word.uppercase() else word
     }
 
