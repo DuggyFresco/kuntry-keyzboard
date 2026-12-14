@@ -210,14 +210,12 @@ class AimojiIME : InputMethodService() {
                     glidePoints.clear()
                     glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
                     glideStart = System.currentTimeMillis()
-                    showPreview(c)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     captureSegment(glideLastX, glideLastY, ev.rawX, ev.rawY)
                     glideLastX = ev.rawX
                     glideLastY = ev.rawY
-                    glidePath.lastOrNull()?.let { showPreview(it) }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -225,7 +223,6 @@ class AimojiIME : InputMethodService() {
                     glideLastX = ev.rawX
                     glideLastY = ev.rawY
                     glideEndChar = nearestKeyAny(ev.rawX, ev.rawY)
-                    dismissPreview()
                     val dx = ev.rawX - glideDownX
                     val dy = ev.rawY - glideDownY
                     val moved = kotlin.math.sqrt(dx * dx + dy * dy)
@@ -342,7 +339,7 @@ class AimojiIME : InputMethodService() {
             buzz()
             currentInputConnection?.commitText(word + " ", 1)
             lastWordLen = word.length + 1
-            showSuggestions(ranked)
+            showSuggestions(ranked, glidePath)
         } catch (e: Exception) {}
     }
 
@@ -500,12 +497,19 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {}
     }
 
-    private fun showSuggestions(words: List<String>) {
+    private fun showSuggestions(words: List<String>, seen: String) {
         try {
             val row = suggestRow ?: return
             row.removeAllViews()
             if (words.isEmpty()) { row.visibility = View.GONE; return }
-            for (w in words.take(6)) {
+            val info = TextView(this)
+            info.text = "swiped: $seen"
+            info.textSize = 10f
+            info.setTextColor(android.graphics.Color.parseColor("#B8C4CC"))
+            info.setPadding(dp(6), 0, dp(6), 0)
+            info.gravity = Gravity.CENTER_VERTICAL
+            row.addView(info)
+            for (w in words.take(5)) {
                 val b = Button(this)
                 b.text = w
                 b.textSize = 14f
