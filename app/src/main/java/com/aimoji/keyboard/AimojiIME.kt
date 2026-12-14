@@ -1,13 +1,8 @@
 package com.aimoji.keyboard
 
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.MotionEvent
@@ -28,61 +23,29 @@ class AimojiIME : InputMethodService() {
     private val letterKeys = mutableListOf<Triple<Button, Char, IntArray>>()
     private var glidePath = ""
     private var glideStart = 0L
-    private val handler = Handler(Looper.getMainLooper())
-    private var deleteRunnable: Runnable? = null
-    private var deleteDelay = 120L
-    private var rootView: View? = null
+    private val dictionary by lazy { (Words.list + wordBank).distinct() }
+
     private val wordBank = listOf(
-        "the","and","you","that","was","for","are","with","his","they",
-        "this","have","from","one","had","word","but","not","what","all",
-        "were","when","your","can","said","there","use","each","which","she",
-        "how","their","will","other","about","out","many","then","them","these",
-        "some","her","would","make","like","him","into","time","has","look",
-        "two","more","write","go","see","number","no","way","could","people",
-        "my","than","first","water","been","call","who","its","now","find",
-        "long","down","day","did","get","come","made","may","part","over",
-        "new","sound","take","only","little","work","know","place","year","live",
-        "me","back","give","most","very","after","thing","our","just","name",
-        "good","sentence","man","think","say","great","where","help","through","much",
-        "before","line","right","too","mean","old","any","same","tell","boy",
-        "follow","came","want","show","also","around","form","three","small","set",
-        "put","end","does","another","well","large","must","big","even","such",
-        "because","turn","here","why","ask","went","men","read","need","land",
-        "different","home","us","move","try","kind","hand","picture","again","change",
-        "off","play","spell","air","away","animal","house","point","page","letter",
-        "mother","answer","found","study","still","learn","should","America","world","high",
-        "every","near","add","food","between","own","below","country","plant","last",
-        "school","father","keep","tree","never","start","city","earth","eye","light",
-        "thought","head","under","story","saw","left","dont","few","while","along",
-        "might","close","something","seem","next","hard","open","example","begin","life",
-        "always","those","both","paper","together","got","group","often","run","important",
-        "until","children","side","feet","car","mile","night","walk","white","sea",
-        "began","grow","took","river","four","carry","state","once","book","hear",
-        "stop","without","second","later","miss","idea","enough","eat","face","watch",
-        "far","really","almost","let","above","girl","sometimes","mountains","cut","young",
-        "talk","soon","list","song","being","leave","family","it","blessed","kuntry",
-        "yall","fixin","howdy","truck","music","party","love","amen","jesus","friday",
-        "hello","thanks","please","morning","tonight","friend","forever","carolina","texas",
+        "blessed","kuntry","country","family","love","howdy","truck","music","party",
+        "fixin","yall","yall","amen","jesus","friday","night","hello","thanks","please",
+        "good","morning","tonight","friend","forever","carolina","texas","kuntry"
     )
 
     override fun onCreateInputView(): View {
         val v = layoutInflater.inflate(R.layout.keyboard_view, null)
-        rootView = v
-        ThemeConfig.load(this)
         keysContainer = v.findViewById(R.id.keysContainer)
         emojiRow = v.findViewById(R.id.emojiGrid)
         try {
-            v.findViewById<View>(R.id.kbRoot).setBackgroundColor(ThemeConfig.bgHex.toColorInt())
+            v.findViewById<View>(R.id.kbRoot).setBackgroundResource(R.drawable.kb_bg)
         } catch (e: Exception) {}
         buildQwerty()
         buildEmojis()
         wire(v, R.id.btnEmoji) { toggleMode() }
         wire(v, R.id.btnSpace) { type(" ") }
-        setupDelete(v)
+        wire(v, R.id.btnDelete) { deleteOne() }
         wire(v, R.id.btnReturn) { newline() }
         wire(v, R.id.btnShift) { uppercase = !uppercase; buildQwerty() }
         wire(v, R.id.btnGear) { openSettings() }
-        styleBottom(v)
         return v
     }
 
@@ -119,60 +82,6 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {}
     }
 
-
-    private fun setupDelete(root: View) {
-        try {
-            root.findViewById<Button>(R.id.btnDelete).setOnTouchListener { _, ev ->
-                when (ev.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        deleteOne()
-                        deleteDelay = 120L
-                        scheduleDelete()
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        stopDelete()
-                        true
-                    }
-                    else -> true
-                }
-            }
-        } catch (e: Exception) {}
-    }
-
-    private fun scheduleDelete() {
-        stopDelete()
-        val r = object : Runnable {
-            override fun run() {
-                deleteOne()
-                if (deleteDelay > 30L) deleteDelay -= 8L
-                handler.postDelayed(this, deleteDelay)
-            }
-        }
-        deleteRunnable = r
-        handler.postDelayed(r, 380L)
-    }
-
-    private fun stopDelete() {
-        deleteRunnable?.let { handler.removeCallbacks(it) }
-        deleteRunnable = null
-    }
-
-    override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
-        super.onStartInputView(info, restarting)
-        try {
-            ThemeConfig.load(this)
-            rootView?.findViewById<View>(R.id.kbRoot)?.setBackgroundColor(ThemeConfig.bgHex.toColorInt())
-            buildQwerty()
-            rootView?.let { styleBottom(it) }
-        } catch (e: Exception) {}
-    }
-
-    override fun onFinishInput() {
-        stopDelete()
-        super.onFinishInput()
-    }
-
     private fun deleteOne() {
         try { currentInputConnection?.deleteSurroundingText(1, 0) } catch (e: Exception) {}
     }
@@ -187,8 +96,8 @@ class AimojiIME : InputMethodService() {
         val b = Button(this)
         b.text = label
         b.textSize = 18f
-        b.setTextColor(keyTextColor())
-        try { b.background = keyDrawable() } catch (e: Exception) {}
+        b.setTextColor(android.graphics.Color.BLACK)
+        try { b.setBackgroundResource(R.drawable.key_bg) } catch (e: Exception) {}
         val lp = LinearLayout.LayoutParams(
             if (wide) 0 else dp(46),
             dp(ThemeConfig.keyHeightDp),
@@ -197,52 +106,6 @@ class AimojiIME : InputMethodService() {
         lp.setMargins(2, 2, 2, 2)
         b.layoutParams = lp
         return b
-    }
-
-
-    private fun blend(c: Int, other: Int, f: Float): Int {
-        return Color.rgb(
-            (Color.red(c) + (Color.red(other) - Color.red(c)) * f).toInt(),
-            (Color.green(c) + (Color.green(other) - Color.green(c)) * f).toInt(),
-            (Color.blue(c) + (Color.blue(other) - Color.blue(c)) * f).toInt()
-        )
-    }
-
-    private fun keyTextColor(): Int {
-        val c = ThemeConfig.accentHex.toColorInt()
-        val lum = 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
-        return if (lum > 150) Color.BLACK else Color.WHITE
-    }
-
-    private fun keyDrawable(): android.graphics.drawable.Drawable {
-        val accent = ThemeConfig.accentHex.toColorInt()
-        val r = dp(ThemeConfig.keyRadiusDp).toFloat()
-        val top = blend(accent, Color.WHITE, 0.42f)
-        val bottom = blend(accent, Color.BLACK, 0.20f)
-        val normal = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, accent, bottom)).apply {
-            cornerRadius = r
-            setStroke(dp(1), blend(accent, Color.WHITE, 0.55f))
-        }
-        val pressed = GradientDrawable().apply {
-            cornerRadius = r
-            setColor(blend(accent, Color.BLACK, 0.22f))
-            setStroke(dp(1), blend(accent, Color.WHITE, 0.35f))
-        }
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), pressed)
-            addState(intArrayOf(), normal)
-        }
-    }
-
-    private fun styleBottom(v: View) {
-        val ids = listOf(R.id.btnEmoji, R.id.btnShift, R.id.btnSpace, R.id.btnGear, R.id.btnDelete, R.id.btnReturn)
-        for (id in ids) {
-            try {
-                val b = v.findViewById<Button>(id)
-                b.background = keyDrawable()
-                b.setTextColor(keyTextColor())
-            } catch (e: Exception) {}
-        }
     }
 
     private fun buildQwerty() {
@@ -282,9 +145,6 @@ class AimojiIME : InputMethodService() {
         for (c in letters) {
             val label = if (uppercase) c.uppercase() else c.toString()
             val b = keyButton(label)
-            val lp = LinearLayout.LayoutParams(0, dp(ThemeConfig.keyHeightDp), 1f)
-            lp.setMargins(1, 2, 1, 2)
-            b.layoutParams = lp
             val loc = intArrayOf(0, 0)
             letterKeys.add(Triple(b, c, loc))
             b.setOnTouchListener { view, ev -> handleGlide(view, c, ev) }
@@ -353,28 +213,32 @@ class AimojiIME : InputMethodService() {
         }
         if (letters.length < 2) return if (uppercase) letters.uppercase() else letters
         val first = letters[0]
+        val last = letters[letters.length - 1]
         var best: String? = null
         var bestScore = Int.MAX_VALUE
-        for (w in wordBank) {
+        for ((idx, w) in dictionary.withIndex()) {
             if (w[0] != first) continue
+            if (kotlin.math.abs(w.length - letters.length) > 6) continue
             var i = 0
             for (ch in letters) if (i < w.length && w[i] == ch) i++
-            val matchedAll = i == w.length
-            val score: Int
-            if (matchedAll) {
-                score = (letters.length - w.length) * 2 + kotlin.math.abs(w.length - letters.length)
-            } else if (w.contains(letters)) {
-                score = (w.length - letters.length) + 4
-            } else {
-                continue
-            }
-            val adjusted = score + if (w.length < 3) 40 else 0
-            if (adjusted < bestScore) {
-                bestScore = adjusted
+            val wordInPath = i == w.length
+            var j = 0
+            for (ch in w) if (j < letters.length && letters[j] == ch) j++
+            val pathInWord = j == letters.length
+            if (!wordInPath && !pathInWord) continue
+            val extras = (letters.length - w.length).coerceAtLeast(0)
+            val missing = (w.length - letters.length).coerceAtLeast(0)
+            var score = if (wordInPath) extras * 3 + missing else missing * 2 + extras
+            score += kotlin.math.abs(w.length - letters.length)
+            if (w.last() != last) score += 3
+            score += idx / 2500
+            if (w.length < 3) score += 20
+            if (score < bestScore) {
+                bestScore = score
                 best = w
             }
         }
-        val word = best ?: letters
+        val word = if (best != null && bestScore <= 24) best else letters
         return if (uppercase) word.uppercase() else word
     }
 
