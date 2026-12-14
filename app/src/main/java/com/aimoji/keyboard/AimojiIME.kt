@@ -26,6 +26,9 @@ import androidx.core.graphics.toColorInt
 class AimojiIME : InputMethodService() {
 
     private var uppercase = false
+    private var shiftLocked = false
+    private var lastSpaceTime = 0L
+    private var lastWasSpace = false
     private lateinit var keysContainer: LinearLayout
     private lateinit var emojiRow: GridView
     private var emojiMode = false
@@ -75,12 +78,13 @@ class AimojiIME : InputMethodService() {
         buildQwerty()
         buildEmojis()
         wire(v, R.id.btnEmoji) { toggleMode() }
-        wire(v, R.id.btnSpace) { type(" ") }
+        wire(v, R.id.btnSpace) { onSpace() }
         wire(v, R.id.btnReturn) { newline() }
-        wire(v, R.id.btnShift) { uppercase = !uppercase; buildQwerty() }
+        wire(v, R.id.btnShift) { onShift() }
         wire(v, R.id.btnGear) { openSettings() }
         setupDelete(v)
         styleBottom(v)
+        updateShift()
         return v
     }
 
@@ -112,16 +116,90 @@ class AimojiIME : InputMethodService() {
         try {
             clearSuggestions()
             buzz()
-            val text = if (uppercase) s.uppercase() else s
+            val text = if (uppercase || shiftLocked) s.uppercase() else s
             currentInputConnection?.commitText(text, 1)
-            if (uppercase) { uppercase = false; buildQwerty() }
+            lastWasSpace = false
+            if (uppercase && !shiftLocked) {
+                uppercase = false
+                buildQwerty()
+                updateShift()
+            }
         } catch (e: Exception) {}
+    }
+
+    private fun onShift() {
+        try {
+            if (shiftLocked) {
+                shiftLocked = false
+                uppercase = false
+            } else if (uppercase) {
+                shiftLocked = true
+                uppercase = true
+            } else {
+                uppercase = true
+            }
+            buildQwerty()
+            updateShift()
+            buzz()
+        } catch (e: Exception) {}
+    }
+
+    private fun onSpace() {
+        try {
+            clearSuggestions()
+            buzz()
+            val now = System.currentTimeMillis()
+            if (lastWasSpace && now - lastSpaceTime < 650L) {
+                currentInputConnection?.deleteSurroundingText(1, 0)
+                currentInputConnection?.commitText(". ", 1)
+                lastWasSpace = false
+                autoCapNext()
+            } else {
+                currentInputConnection?.commitText(" ", 1)
+                lastWasSpace = true
+                lastSpaceTime = now
+            }
+        } catch (e: Exception) {}
+    }
+
+    private fun autoCapNext() {
+        try {
+            if (shiftLocked) return
+            if (!uppercase) {
+                uppercase = true
+                buildQwerty()
+                updateShift()
+            }
+        } catch (e: Exception) {}
+    }
+
+    private fun updateShift() {
+        try {
+            val b = rootView?.findViewById<Button>(R.id.btnShift) ?: return
+            b.text = if (shiftLocked) "\u21EA" else "\u21E7"
+            b.setTextColor(if (shiftLocked) Color.parseColor("#0A0A0A") else keyTextColor())
+            b.background = InsetDrawable(
+                if (shiftLocked) shiftLockedDrawable() else keyDrawable(), dp(1), 0, dp(1), 0
+            )
+        } catch (e: Exception) {}
+    }
+
+    private fun shiftLockedDrawable(): android.graphics.drawable.Drawable {
+        val r = dp(ThemeConfig.keyRadiusDp).toFloat()
+        val normal = GradientDrawable().apply {
+            cornerRadius = r
+            setColor(Color.parseColor(ThemeConfig.accent2Hex))
+            setStroke(dp(1), Color.WHITE)
+        }
+        return normal
     }
 
     private fun newline() {
         try {
             clearSuggestions()
             currentInputConnection?.commitText("\n", 1)
+            lastWasSpace = false
+            autoCapNext()
         } catch (e: Exception) {}
     }
 
@@ -192,7 +270,7 @@ class AimojiIME : InputMethodService() {
             row.addView(spacer)
         }
         for (c in letters) {
-            val label = if (uppercase) c.uppercase() else c.toString()
+            val label = if (uppercase || shiftLocked) c.uppercase() else c.toString()
             val b = keyButton(label)
             val lp = LinearLayout.LayoutParams(0, dp(ThemeConfig.keyHeightDp), 1f)
             lp.setMargins(0, 2, 0, 2)
@@ -749,6 +827,21 @@ class AimojiIME : InputMethodService() {
             rootView?.findViewById<View>(R.id.kbRoot)?.setBackgroundColor(ThemeConfig.bgHex.toColorInt())
             buildQwerty()
             rootView?.let { styleBottom(it) }
+            autoCapNext()
+        } catch (e: Exception) {}
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
+        candidatesStart: Int, candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        try {
+            if (shiftLocked || uppercase) return
+            val before = currentInputConnection?.getTextBeforeCursor(2, 0)?.toString() ?: return
+            val sentenceStart = before.isEmpty() || before.endsWith("\n") ||
+                (before.length >= 2 && before[0] in ".!?" && before[1].isWhitespace())
+            if (sentenceStart) autoCapNext()
         } catch (e: Exception) {}
     }
 
