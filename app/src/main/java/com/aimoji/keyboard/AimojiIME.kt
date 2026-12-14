@@ -96,14 +96,14 @@ class AimojiIME : InputMethodService() {
         setupDelete(v)
         styleBottom(v)
         updateShift()
-        val wrapper = FrameLayout(this)
-        wrapper.addView(v, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         val fb = KeyFeedbackView(this)
-        wrapper.addView(fb, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        try {
+            val decor = window?.window?.decorView as? FrameLayout
+            decor?.addView(fb, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        } catch (e: Exception) {}
         feedbackView = fb
-        return wrapper
+        return v
     }
 
     private fun wire(root: View, id: Int, action: () -> Unit) {
