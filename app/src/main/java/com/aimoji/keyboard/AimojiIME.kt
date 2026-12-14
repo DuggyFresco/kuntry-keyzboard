@@ -1,7 +1,12 @@
 package com.aimoji.keyboard
 
 import android.content.Intent
+import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
@@ -17,6 +22,7 @@ import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.GridView
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -34,6 +40,7 @@ class AimojiIME : InputMethodService() {
     private lateinit var emojiRow: GridView
     private var emojiMode = false
     private var rootView: View? = null
+    private var feedbackView: KeyFeedbackView? = null
     private var suggestRow: LinearLayout? = null
     private var lastWordLen = 0
     private var preview: PopupWindow? = null
@@ -89,7 +96,14 @@ class AimojiIME : InputMethodService() {
         setupDelete(v)
         styleBottom(v)
         updateShift()
-        return v
+        val wrapper = FrameLayout(this)
+        wrapper.addView(v, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        val fb = KeyFeedbackView(this)
+        wrapper.addView(fb, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        feedbackView = fb
+        return wrapper
     }
 
     private fun wire(root: View, id: Int, action: () -> Unit) {
@@ -305,12 +319,14 @@ class AimojiIME : InputMethodService() {
                     glidePoints.clear()
                     glidePoints.add(floatArrayOf(ev.rawX, ev.rawY))
                     glideStart = System.currentTimeMillis()
+                    feedbackView?.show(glidePoints, c, ev.rawX, ev.rawY, dp(42))
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     captureSegment(glideLastX, glideLastY, ev.rawX, ev.rawY)
                     glideLastX = ev.rawX
                     glideLastY = ev.rawY
+                    feedbackView?.show(glidePoints, glidePath.lastOrNull(), ev.rawX, ev.rawY, dp(42))
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -324,6 +340,7 @@ class AimojiIME : InputMethodService() {
                     val quick = System.currentTimeMillis() - glideStart < 2500
                     if (moved > dp(24) && quick) commitGlide(glidePath)
                     else type(c.toString())
+                    handler.postDelayed({ feedbackView?.clear() }, 120L)
                     true
                 }
                 else -> false
@@ -386,7 +403,10 @@ class AimojiIME : InputMethodService() {
                 val y = y1 + dy * f
                 glidePoints.add(floatArrayOf(x, y))
                 val ch = nearestLetter(x, y)
-                if (ch != null && glidePath.lastOrNull() != ch) glidePath += ch
+                if (ch != null && glidePath.lastOrNull() != ch) {
+                    glidePath += ch
+                    tick()
+                }
             }
         } catch (e: Exception) {}
     }
@@ -907,5 +927,86 @@ class AimojiIME : InputMethodService() {
                 emojiRow.visibility = View.GONE
             }
         } catch (e: Exception) {}
+    }
+
+    private fun tick() {
+        try {
+            if (ThemeConfig.vibrateMs <= 0) return
+            val vib = getSystemService(VIBRATOR_SERVICE) as Vibrator
+            if (Build.VERSION.SDK_INT >= 26) {
+                vib.vibrate(VibrationEffect.createOneShot(8L, 70))
+            } else {
+                @Suppress("DEPRECATION")
+                vib.vibrate(8L)
+            }
+        } catch (e: Exception) {}
+    }
+
+    private inner class KeyFeedbackView(ctx: Context) : View(ctx) {
+        private val pts = ArrayList<FloatArray>()
+        private var ch: Char? = null
+        private var fx = 0f
+        private var fy = 0f
+        private var kw = 0f
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dp(5).toFloat()
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            textSize = dp(30).toFloat()
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        private val rect = RectF()
+        private val path = Path()
+
+        fun show(points: List<FloatArray>, c: Char?, x: Float, y: Float, keyWidth: Int) {
+            pts.clear()
+            pts.addAll(points)
+            ch = c
+            fx = x
+            fy = y
+            kw = keyWidth.toFloat()
+            invalidate()
+        }
+
+        fun clear() {
+            pts.clear()
+            ch = null
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (pts.size < 2 && ch == null) return
+            val loc = IntArray(2)
+            getLocationOnScreen(loc)
+            val accent = ThemeConfig.accentHex.toColorInt()
+            stroke.color = Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent))
+            path.reset()
+            var first = true
+            for (p in pts) {
+                val x = p[0] - loc[0]
+                val y = p[1] - loc[1]
+                if (first) { path.moveTo(x, y); first = false } else path.lineTo(x, y)
+            }
+            canvas.drawPath(path, stroke)
+            val c = ch ?: return
+            val w = kw.coerceAtLeast(dp(36).toFloat())
+            val h = dp(56).toFloat()
+            val left = (fx - loc[0] - w / 2f).coerceIn(0f, width - w)
+            val top = (fy - loc[1] - h - dp(10)).coerceAtLeast(0f)
+            rect.set(left, top, left + w, top + h)
+            bubble.color = accent
+            canvas.drawRoundRect(rect, dp(12).toFloat(), dp(12).toFloat(), bubble)
+            val lum = 0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent)
+            text.color = if (lum > 150) Color.BLACK else Color.WHITE
+            val label = if (uppercase || shiftLocked) c.uppercase() else c.toString()
+            val baseline = rect.centerY() - (text.descent() + text.ascent()) / 2f
+            canvas.drawText(label, rect.centerX(), baseline, text)
+        }
     }
 }
