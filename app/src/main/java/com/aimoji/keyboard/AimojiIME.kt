@@ -811,6 +811,34 @@ class AimojiIME : InputMethodService() {
     }
 
 
+
+    private fun enterDrawable(): android.graphics.drawable.Drawable {
+        return if (ThemeConfig.accentHex.equals("#C41E3A", ignoreCase = true)) {
+            blackKeyDrawable()
+        } else {
+            redKeyDrawable()
+        }
+    }
+
+    private fun blackKeyDrawable(): android.graphics.drawable.Drawable {
+        val r = dp(ThemeConfig.keyRadiusDp).toFloat()
+        val normal = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
+            Color.parseColor("#3A3A3A"), Color.parseColor("#151515"), Color.parseColor("#050505")
+        )).apply {
+            cornerRadius = r
+            setStroke(dp(1), Color.parseColor("#6A6A6A"))
+        }
+        val pressed = GradientDrawable().apply {
+            cornerRadius = r
+            setColor(Color.parseColor("#000000"))
+            setStroke(dp(1), Color.parseColor("#888888"))
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(), normal)
+        }
+    }
+
     private fun redKeyDrawable(): android.graphics.drawable.Drawable {
         val r = dp(ThemeConfig.keyRadiusDp).toFloat()
         val top = Color.parseColor("#E63950")
@@ -835,7 +863,7 @@ class AimojiIME : InputMethodService() {
             try {
                 val b = v.findViewById<Button>(id)
                 if (id == R.id.btnReturn) {
-                    b.background = InsetDrawable(redKeyDrawable(), dp(1), 0, dp(1), 0)
+                    b.background = InsetDrawable(enterDrawable(), dp(1), 0, dp(1), 0)
                     b.setTextColor(Color.WHITE)
                     b.text = "Enter \u21B5"
                     b.textSize = 15f
