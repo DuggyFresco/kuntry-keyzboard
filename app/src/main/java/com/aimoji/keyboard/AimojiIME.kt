@@ -39,7 +39,6 @@ class AimojiIME : InputMethodService() {
             v.findViewById<View>(R.id.kbRoot).setBackgroundResource(R.drawable.kb_bg)
         } catch (e: Exception) {}
         buildQwerty()
-        addPunctuationRow(v)
         buildEmojis()
         wire(v, R.id.btnEmoji) { toggleMode() }
         wire(v, R.id.btnSpace) { type(" ") }
@@ -121,21 +120,29 @@ class AimojiIME : InputMethodService() {
     }
 
 
-    private fun addPunctuationRow(root: View) {
+
+    private fun pasteClipboard() {
         try {
-            val container = root.findViewById<LinearLayout>(R.id.kbRoot)
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            val keys = listOf(",", ".", "?", "!", "'", """, "-")
-            for (ch in keys) {
-                val b = keyButton(ch)
-                val lp = LinearLayout.LayoutParams(0, dp(44), 1f)
-                lp.setMargins(1, 2, 1, 2)
-                b.layoutParams = lp
-                b.textSize = 20f
-                b.setOnClickListener { type(ch) }
-                row.addView(b)
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val clip = cm.primaryClip ?: return
+            if (clip.itemCount == 0) return
+            val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
+            currentInputConnection?.commitText(text, 1)
+            buzz()
+        } catch (e: Exception) {}
+    }
+
+    private fun copySelection() {
+        try {
+            val selected = currentInputConnection?.getSelectedText(0)?.toString()
+            if (selected.isNullOrEmpty()) {
+                android.widget.Toast.makeText(this, "Select text first", android.widget.Toast.LENGTH_SHORT).show()
+                return
             }
-            container.addView(row, (container.childCount - 1).coerceAtLeast(0))
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Kuntry Keyzboard", selected))
+            buzz()
+            android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {}
     }
 
@@ -149,6 +156,19 @@ class AimojiIME : InputMethodService() {
             b.setOnClickListener { type(ch.toString()) }
             row.addView(b)
         }
+        for (ch in listOf(",", ".", "?", "!", "'", "\"", "-")) {
+            val b = keyButton(ch)
+            b.setOnClickListener { type(ch) }
+            row.addView(b)
+        }
+        val paste = keyButton("\uD83D\uDCCB")
+        paste.textSize = 20f
+        paste.setOnClickListener { pasteClipboard() }
+        row.addView(paste)
+        val copy = keyButton("\uD83D\uDCC4")
+        copy.textSize = 20f
+        copy.setOnClickListener { copySelection() }
+        row.addView(copy)
         for (e in recentEmojis()) {
             val b = keyButton(e)
             b.textSize = 22f
