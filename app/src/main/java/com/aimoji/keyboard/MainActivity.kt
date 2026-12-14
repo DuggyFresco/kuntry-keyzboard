@@ -58,7 +58,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
         })
         root.addView(TextView(this).apply {
-            text = "Set it up, then make it yours."
+            text = "Serious typing. Playful expression. Kuntry in every pixel."
             textSize = 14f
             setTextColor(Color.parseColor(ThemeConfig.accent2Hex))
             setPadding(0, dp(2), 0, dp(18))
