@@ -789,6 +789,12 @@ class AimojiIME : InputMethodService() {
             }
             val dtwDist = dtw(actual, wPoints) / kotlin.math.max(actual.size, wPoints.size)
             val shape = dtwDist / kbWidth
+            // How far apart this word's own first and last keys are. The short-word bonus
+            // should only apply to genuinely compact words, not to a long straight slide.
+            val candidateSpan = if (wPoints.size >= 2) kotlin.math.sqrt(
+                (wPoints.first()[0] - wPoints.last()[0]) * (wPoints.first()[0] - wPoints.last()[0]) +
+                    (wPoints.first()[1] - wPoints.last()[1]) * (wPoints.first()[1] - wPoints.last()[1])
+            ) else kbWidth
             val lenPenalty = if (idealLen < 1.0) 0.0 else kotlin.math.abs(actualLen / idealLen - 1.0)
             val endPenalty = if (w.last() == last) 0.0 else {
                 val a = centers[last]
@@ -813,6 +819,7 @@ class AimojiIME : InputMethodService() {
             if (w.contains("'") && wordCoverage >= 0.75) score -= 1.1
             if (learnedWords.contains(w)) score -= 0.8
             if (!hasStrongLongerMatch && w.length <= 3 && w.last() == last &&
+                candidateSpan < kbWidth * 0.45 &&
                 (endpointSpan < kbWidth * 0.45 || straightness < 1.22)) {
                 score -= 2.2
             }
