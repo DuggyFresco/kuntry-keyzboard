@@ -682,6 +682,14 @@ class AimojiIME : InputMethodService() {
             (startCenter[1] - endCenter[1]) * (startCenter[1] - endCenter[1])
         ) else kbWidth
         val shortSwipe = endpointSpan < kbWidth * 0.45 && letters.length <= 9
+        // Don't let a short-word prior beat a longer word that the captured path strongly supports.
+        // Requiring 90% coverage preserves genuine short words when a longer candidate is missing a key.
+        val hasStrongLongerMatch = dictionary.any { candidate ->
+            val candidateLetters = candidate.filter { it.isLetter() }
+            candidateLetters.length > 3 && candidateLetters.length <= 15 &&
+                candidateLetters.firstOrNull() == first && candidateLetters.lastOrNull() == last &&
+                lcs(letters, candidateLetters).toDouble() / candidateLetters.length >= 0.90
+        }
         val scored = ArrayList<Pair<Double, String>>()
         // Preserve apostrophes in the displayed candidate, but match its letter sequence to the glide.
         // Avoid pruning longer words solely because the swipe starts and ends near each other.
@@ -728,7 +736,7 @@ class AimojiIME : InputMethodService() {
             // Swipe paths can include incidental keys; use candidate-letter coverage rather than requiring an exact path string.
             if (w.contains("'") && wordCoverage >= 0.75) score -= 1.1
             if (learnedWords.contains(w)) score -= 0.8
-            if (w.length <= 3 && w.last() == last &&
+            if (!hasStrongLongerMatch && w.length <= 3 && w.last() == last &&
                 (endpointSpan < kbWidth * 0.45 || straightness < 1.22)) {
                 score -= 2.2
             }
