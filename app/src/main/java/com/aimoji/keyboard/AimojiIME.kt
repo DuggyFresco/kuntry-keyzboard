@@ -511,9 +511,15 @@ class AimojiIME : InputMethodService() {
     private fun commitGlide(path: String) {
         try {
             val ranked = rankWords(path)
-            val word = ranked.firstOrNull() ?: guessWord(path)
+            val picked = ranked.firstOrNull() ?: guessWord(path)
+            val word = if (uppercase || shiftLocked) picked.uppercase() else picked
             buzz()
             currentInputConnection?.commitText(word + " ", 1)
+            if (uppercase && !shiftLocked) {
+                uppercase = false
+                buildQwerty()
+                updateShift()
+            }
             lastWordLen = word.length + 1
             saveTrace(path, ranked)
             showSuggestions(ranked, glidePath)
