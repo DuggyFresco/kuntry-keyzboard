@@ -281,6 +281,7 @@ class AimojiIME : InputMethodService() {
         try {
             keysContainer.removeAllViews()
             letterKeys.clear()
+            keysContainer.addView(punctuationRow())
             if (ThemeConfig.showNumberRow) keysContainer.addView(numberStrip())
             addLetterRow("qwertyuiop", 0f)
             addLetterRow("asdfghjkl", 0.5f)
@@ -288,32 +289,48 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {}
     }
 
+    private fun punctuationRow(): View {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        for (symbol in listOf(",", ".", "?", "!", "'", "\"", "-", ":", ";")) {
+            val b = keyButton(symbol)
+            b.textSize = 16f
+            b.layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                setMargins(dp(1), dp(2), dp(1), dp(2))
+            }
+            b.setOnClickListener { type(symbol) }
+            row.addView(b)
+        }
+        return row
+    }
+
+    private fun stripKey(label: String, textSize: Float = 16f): Button {
+        val b = keyButton(label)
+        b.textSize = textSize
+        b.layoutParams = LinearLayout.LayoutParams(dp(42), dp(40)).apply {
+            setMargins(dp(1), dp(2), dp(1), dp(2))
+        }
+        return b
+    }
+
     private fun numberStrip(): View {
         val scroll = HorizontalScrollView(this)
         scroll.isHorizontalScrollBarEnabled = false
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        for (ch in listOf(",", ".", "?", "!", "'", "\"", "-")) {
-            val b = keyButton(ch)
-            b.setOnClickListener { type(ch) }
-            row.addView(b)
-        }
         for (ch in "1234567890") {
-            val b = keyButton(ch.toString())
+            val b = stripKey(ch.toString())
             b.setOnClickListener { type(ch.toString()) }
             row.addView(b)
         }
-        val paste = keyButton("\uD83D\uDCCB")
-        paste.textSize = 20f
+        val paste = stripKey("\uD83D\uDCCB", 20f)
         paste.setOnClickListener { pasteClipboard() }
         row.addView(paste)
-        val copy = keyButton("\uD83D\uDCC4")
-        copy.textSize = 20f
+        val copy = stripKey("\uD83D\uDCC4", 20f)
         copy.setOnClickListener { copySelection() }
         row.addView(copy)
         for (e in recentEmojis()) {
-            val b = keyButton(e)
-            b.textSize = 22f
+            val b = stripKey(e, 22f)
             b.setOnClickListener { sendEmoji(e) }
             row.addView(b)
         }
