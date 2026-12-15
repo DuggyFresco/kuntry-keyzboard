@@ -620,14 +620,15 @@ class AimojiIME : InputMethodService() {
         ) else kbWidth
         val shortSwipe = endpointSpan < kbWidth * 0.45 && letters.length <= 9
         val scored = ArrayList<Pair<Double, String>>()
+        // Preserve apostrophes in the displayed candidate, but match its letter sequence to the glide.
+        // Avoid pruning longer words solely because the swipe starts and ends near each other.
         for ((idx, w) in dictionary.withIndex()) {
-            if (w.length < 2 || w.length > 15) continue
-            if (w[0] != first) continue
-            if (shortSwipe && w.length > 3 && !w.contains("'")) continue
-            val wPoints = ArrayList<FloatArray>(w.length)
+            val candidateLetters = w.filter { it.isLetter() }
+            if (candidateLetters.length < 2 || candidateLetters.length > 15) continue
+            if (candidateLetters[0] != first) continue
+            val wPoints = ArrayList<FloatArray>(candidateLetters.length)
             var missing = false
-            for (ch in w) {
-                if (ch == '\'') continue
+            for (ch in candidateLetters) {
                 val c = centers[ch]
                 if (c == null) { missing = true; break }
                 wPoints.add(c)
@@ -650,18 +651,17 @@ class AimojiIME : InputMethodService() {
                 ) < kbWidth / 10f * 1.7f
                 if (adjacent) 0.10 else 0.40
             }
-            val l = lcs(letters, w)
+            val l = lcs(letters, candidateLetters)
             val charSupport = l.toDouble() / letters.length
             var score = if (shortSwipe) {
-                val lengthScore = kotlin.math.abs(w.length - 2) * 0.35
+                val lengthScore = kotlin.math.abs(candidateLetters.length - letters.length) * 0.12
                 shape * 1.4 + lenPenalty * 0.6 + lengthScore + endPenalty + (1.0 - charSupport) * 0.05 + idx * 0.0000002
             } else {
                 val expectedLen = (actualLen / (kbWidth / 10f)).coerceIn(2.0, 14.0)
-                val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.01
+                val lengthScore = kotlin.math.abs(candidateLetters.length - expectedLen) * 0.01
                 shape * 2.2 + lenPenalty * 0.9 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             }
-            val noApos = w.replace("'", "")
-            if (w.contains("'") && letters == noApos) score -= 1.1
+            if (w.contains("'") && letters == candidateLetters) score -= 1.1
             if (learnedWords.contains(w)) score -= 0.8
             if (w.length <= 3 && w.last() == last &&
                 (endpointSpan < kbWidth * 0.45 || straightness < 1.22)) {
