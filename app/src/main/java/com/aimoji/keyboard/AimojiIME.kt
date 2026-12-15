@@ -754,20 +754,28 @@ class AimojiIME : InputMethodService() {
         // Requiring 90% coverage preserves genuine short words when a longer candidate is missing a key.
         val hasStrongLongerMatch = dictionary.any { candidate ->
             val candidateLetters = candidate.filter { it.isLetter() }
-            candidateLetters.length > 3 && candidateLetters.length <= 15 &&
-                candidateLetters.firstOrNull() == first && candidateLetters.lastOrNull() == last &&
-                lcs(letters, candidateLetters).toDouble() / candidateLetters.length >= 0.90
+            val matchLetters = buildString {
+                for (ch in candidateLetters) if (lastOrNull() != ch) append(ch)
+            }
+            matchLetters.length > 3 && matchLetters.length <= 15 &&
+                matchLetters.firstOrNull() == first && matchLetters.lastOrNull() == last &&
+                lcs(letters, matchLetters).toDouble() / matchLetters.length >= 0.90
         }
         val scored = ArrayList<Pair<Double, String>>()
         // Preserve apostrophes in the displayed candidate, but match its letter sequence to the glide.
         // Avoid pruning longer words solely because the swipe starts and ends near each other.
         for ((idx, w) in dictionary.withIndex()) {
             val candidateLetters = w.filter { it.isLetter() }
-            if (candidateLetters.length < 2 || candidateLetters.length > 15) continue
-            if (candidateLetters[0] != first) continue
-            val wPoints = ArrayList<FloatArray>(candidateLetters.length)
+            // A swipe cannot revisit a key, so doubled letters collapse on the path as well.
+            // Without this, words like "will", "all" and "good" are unfairly penalized.
+            val matchLetters = buildString {
+                for (ch in candidateLetters) if (lastOrNull() != ch) append(ch)
+            }
+            if (matchLetters.length < 2 || matchLetters.length > 15) continue
+            if (matchLetters[0] != first) continue
+            val wPoints = ArrayList<FloatArray>(matchLetters.length)
             var missing = false
-            for (ch in candidateLetters) {
+            for (ch in matchLetters) {
                 val c = centers[ch]
                 if (c == null) { missing = true; break }
                 wPoints.add(c)
@@ -790,15 +798,15 @@ class AimojiIME : InputMethodService() {
                 ) < kbWidth / 10f * 1.7f
                 if (adjacent) 0.10 else 0.40
             }
-            val l = lcs(letters, candidateLetters)
+            val l = lcs(letters, matchLetters)
             val charSupport = l.toDouble() / letters.length
-            val wordCoverage = l.toDouble() / candidateLetters.length
+            val wordCoverage = l.toDouble() / matchLetters.length
             var score = if (shortSwipe) {
-                val lengthScore = kotlin.math.abs(candidateLetters.length - letters.length) * 0.12
+                val lengthScore = kotlin.math.abs(matchLetters.length - letters.length) * 0.12
                 shape * 1.4 + lenPenalty * 0.6 + lengthScore + endPenalty + (1.0 - charSupport) * 0.05 + idx * 0.0000002
             } else {
                 val expectedLen = (actualLen / (kbWidth / 10f)).coerceIn(2.0, 14.0)
-                val lengthScore = kotlin.math.abs(candidateLetters.length - expectedLen) * 0.01
+                val lengthScore = kotlin.math.abs(matchLetters.length - expectedLen) * 0.01
                 shape * 2.2 + lenPenalty * 0.9 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             }
             // Swipe paths can include incidental keys; use candidate-letter coverage rather than requiring an exact path string.
