@@ -508,11 +508,17 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {}
     }
 
+    private fun applyWordShift(word: String): String = when {
+        shiftLocked -> word.uppercase()
+        uppercase && word.isNotEmpty() -> word.replaceFirstChar { it.uppercase() }
+        else -> word
+    }
+
     private fun commitGlide(path: String) {
         try {
             val ranked = rankWords(path)
             val picked = ranked.firstOrNull() ?: guessWord(path)
-            val word = if (uppercase || shiftLocked) picked.uppercase() else picked
+            val word = applyWordShift(picked)
             buzz()
             currentInputConnection?.commitText(word + " ", 1)
             if (uppercase && !shiftLocked) {
@@ -786,7 +792,7 @@ class AimojiIME : InputMethodService() {
     private fun replaceWith(word: String) {
         try {
             if (lastWordLen > 0) currentInputConnection?.deleteSurroundingText(lastWordLen, 0)
-            val out = if (uppercase || shiftLocked) word.uppercase() else word
+            val out = applyWordShift(word)
             currentInputConnection?.commitText(out + " ", 1)
             if (uppercase && !shiftLocked) {
                 uppercase = false
