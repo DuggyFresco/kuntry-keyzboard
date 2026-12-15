@@ -681,96 +681,43 @@ class AimojiIME : InputMethodService() {
     private fun pasteClipboard() {
         try {
             val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            val clip = cm.primaryClip ?: return
-            if (clip.itemCount == 0) return
-            val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
+            val clip = cm.primaryClip
+            if (clip == null || clip.itemCount == 0) {
+                android.widget.Toast.makeText(this, "Clipboard is empty", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            val text = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
+            if (text.isEmpty()) {
+                android.widget.Toast.makeText(this, "Nothing to paste", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
             currentInputConnection?.commitText(text, 1)
             buzz()
-        } catch (e: Exception) {}
+            android.widget.Toast.makeText(this, "Pasted", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "Paste failed", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun copySelection() {
         try {
-            val selected = currentInputConnection?.getSelectedText(0)?.toString()
-            if (selected.isNullOrEmpty()) {
-                android.widget.Toast.makeText(this, "Select text first", android.widget.Toast.LENGTH_SHORT).show()
+            var text = currentInputConnection?.getSelectedText(0)?.toString()
+            if (text.isNullOrEmpty()) {
+                val before = currentInputConnection?.getTextBeforeCursor(400, 0)?.toString().orEmpty()
+                text = before.trim().split(Regex("\\s+")).lastOrNull { it.isNotEmpty() }
+            }
+            if (text.isNullOrEmpty()) {
+                android.widget.Toast.makeText(this, "Nothing to copy", android.widget.Toast.LENGTH_SHORT).show()
                 return
             }
             val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("Kuntry Keyzboard", selected))
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Kuntry Keyzboard", text))
             buzz()
-            android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {}
-    }
-
-
-    private fun setupSuggestionRow(root: View) {
-        try {
-            val container = root.findViewById<LinearLayout>(R.id.kbRoot)
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.visibility = View.GONE
-            row.setBackgroundColor(ThemeConfig.bgHex.toColorInt())
-            container.addView(row, 1)
-            suggestRow = row
-        } catch (e: Exception) {}
-    }
-
-    private fun clearSuggestions() {
-        try {
-            lastWordLen = 0
-            suggestRow?.visibility = View.GONE
-            suggestRow?.removeAllViews()
-        } catch (e: Exception) {}
-    }
-
-    private fun showSuggestions(words: List<String>, seen: String) {
-        try {
-            val row = suggestRow ?: return
-            row.removeAllViews()
-            if (words.isEmpty()) { row.visibility = View.GONE; return }
-            val scroll = HorizontalScrollView(this)
-            scroll.isHorizontalScrollBarEnabled = false
-            val inner = LinearLayout(this)
-            inner.orientation = LinearLayout.HORIZONTAL
-            for (w in words.take(6)) {
-                val b = Button(this)
-                b.text = w
-                b.textSize = 14f
-                b.isAllCaps = false
-                b.maxLines = 1
-                b.setTextColor(keyTextColor())
-                b.background = keyDrawable()
-                b.setPadding(dp(14), 0, dp(14), 0)
-                val lp = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dp(42)
-                )
-                lp.setMargins(2, 2, 2, 2)
-                b.layoutParams = lp
-                b.setOnClickListener { replaceWith(w) }
-                inner.addView(b)
-            }
-            scroll.addView(inner)
-            row.addView(scroll, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
-            ))
-            row.visibility = View.VISIBLE
-        } catch (e: Exception) {}
-    }
-
-    private fun replaceWith(word: String) {
-        try {
-            if (lastWordLen > 0) currentInputConnection?.deleteSurroundingText(lastWordLen, 0)
-            currentInputConnection?.commitText(word + " ", 1)
-            lastWordLen = word.length + 1
-            learnedWords.add(word)
-            try {
-                getSharedPreferences("aimoji", MODE_PRIVATE).edit()
-                    .putStringSet("swipe_learned", learnedWords).apply()
-            } catch (e: Exception) {}
-            clearSuggestions()
-        } catch (e: Exception) {}
+            val label = if (text.length > 24) text.take(24) + "…" else text
+            android.widget.Toast.makeText(this, "Copied: $label", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "Copy failed", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun setupDelete(root: View) {
