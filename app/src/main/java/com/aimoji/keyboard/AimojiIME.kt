@@ -833,7 +833,9 @@ class AimojiIME : InputMethodService() {
             // Contractions are worth preferring only when the swipe actually supports them as a whole.
             // Requiring half the captured path to be explained stops "we'll" winning a long noisy glide.
             if (w.contains("'") && wordCoverage >= 0.75 && charSupport >= 0.5) score -= 1.1
-            if (learnedWords.contains(w)) score -= 0.8
+            // A word you picked from the suggestion row should get a nudge, not a veto.
+            // A flat boost let one mistaken pick keep winning swipes it barely fits forever.
+            if (learnedWords.contains(w) && charSupport >= 0.30) score -= 0.5
             if (!hasStrongLongerMatch && w.length <= 3 && w.last() == last &&
                 candidateSpan < kbWidth * 0.45 &&
                 (endpointSpan < kbWidth * 0.45 || straightness < 1.22)) {
