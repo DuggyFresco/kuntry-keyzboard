@@ -720,6 +720,75 @@ class AimojiIME : InputMethodService() {
         }
     }
 
+    private fun setupSuggestionRow(root: View) {
+        try {
+            val container = root.findViewById<LinearLayout>(R.id.kbRoot)
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.visibility = View.GONE
+            row.setBackgroundColor(ThemeConfig.bgHex.toColorInt())
+            container.addView(row, 1)
+            suggestRow = row
+        } catch (e: Exception) {}
+    }
+
+    private fun clearSuggestions() {
+        try {
+            lastWordLen = 0
+            suggestRow?.visibility = View.GONE
+            suggestRow?.removeAllViews()
+        } catch (e: Exception) {}
+    }
+
+    private fun showSuggestions(words: List<String>, seen: String) {
+        try {
+            val row = suggestRow ?: return
+            row.removeAllViews()
+            if (words.isEmpty()) { row.visibility = View.GONE; return }
+            val scroll = HorizontalScrollView(this)
+            scroll.isHorizontalScrollBarEnabled = false
+            val inner = LinearLayout(this)
+            inner.orientation = LinearLayout.HORIZONTAL
+            for (w in words.take(6)) {
+                val b = Button(this)
+                b.text = w
+                b.textSize = 14f
+                b.isAllCaps = false
+                b.maxLines = 1
+                b.setTextColor(keyTextColor())
+                b.background = keyDrawable()
+                b.setPadding(dp(14), 0, dp(14), 0)
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(42)
+                )
+                lp.setMargins(2, 2, 2, 2)
+                b.layoutParams = lp
+                b.setOnClickListener { replaceWith(w) }
+                inner.addView(b)
+            }
+            scroll.addView(inner)
+            row.addView(scroll, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+            ))
+            row.visibility = View.VISIBLE
+        } catch (e: Exception) {}
+    }
+
+    private fun replaceWith(word: String) {
+        try {
+            if (lastWordLen > 0) currentInputConnection?.deleteSurroundingText(lastWordLen, 0)
+            currentInputConnection?.commitText(word + " ", 1)
+            lastWordLen = word.length + 1
+            learnedWords.add(word)
+            try {
+                getSharedPreferences("aimoji", MODE_PRIVATE).edit()
+                    .putStringSet("swipe_learned", learnedWords).apply()
+            } catch (e: Exception) {}
+            clearSuggestions()
+        } catch (e: Exception) {}
+    }
+
     private fun setupDelete(root: View) {
         try {
             root.findViewById<Button>(R.id.btnDelete).setOnTouchListener { _, ev ->
