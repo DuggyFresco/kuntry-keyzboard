@@ -716,6 +716,7 @@ class AimojiIME : InputMethodService() {
             }
             val l = lcs(letters, candidateLetters)
             val charSupport = l.toDouble() / letters.length
+            val wordCoverage = l.toDouble() / candidateLetters.length
             var score = if (shortSwipe) {
                 val lengthScore = kotlin.math.abs(candidateLetters.length - letters.length) * 0.12
                 shape * 1.4 + lenPenalty * 0.6 + lengthScore + endPenalty + (1.0 - charSupport) * 0.05 + idx * 0.0000002
@@ -724,7 +725,8 @@ class AimojiIME : InputMethodService() {
                 val lengthScore = kotlin.math.abs(candidateLetters.length - expectedLen) * 0.01
                 shape * 2.2 + lenPenalty * 0.9 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             }
-            if (w.contains("'") && letters == candidateLetters) score -= 1.1
+            // Swipe paths can include incidental keys; use candidate-letter coverage rather than requiring an exact path string.
+            if (w.contains("'") && wordCoverage >= 0.75) score -= 1.1
             if (learnedWords.contains(w)) score -= 0.8
             if (w.length <= 3 && w.last() == last &&
                 (endpointSpan < kbWidth * 0.45 || straightness < 1.22)) {
