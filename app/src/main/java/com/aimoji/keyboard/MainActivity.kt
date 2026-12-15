@@ -216,12 +216,33 @@ class MainActivity : Activity() {
         root.addView(diag)
 
         root.addView(TextView(this).apply {
-            text = "Kuntry Keyzboard 3.9  •  Your typing stays on your phone."
+            text = "Kuntry Keyzboard ${appVersionLabel()}  •  Your typing stays on your phone."
             textSize = 11f
             setTextColor(Color.parseColor("#77828A"))
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, dp(10))
         })
         setContentView(ScrollView(this).apply { addView(root) })
+    }
+
+    // Read the installed build instead of a hardcoded label, so Settings always matches the APK.
+    private fun appVersionLabel(): String = try {
+        val pm = packageManager
+        val info = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            pm.getPackageInfo(packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(packageName, 0)
+        }
+        val name = info.versionName ?: ""
+        val code = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+        if (name.isEmpty()) code.toString() else "$name ($code)"
+    } catch (e: Exception) {
+        ""
     }
 }
