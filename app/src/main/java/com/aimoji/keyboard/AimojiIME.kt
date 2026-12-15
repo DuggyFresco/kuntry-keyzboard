@@ -99,9 +99,7 @@ class AimojiIME : InputMethodService() {
         setupDelete(v)
         styleBottom(v)
         updateShift()
-        val fb = KeyFeedbackDrawable(this, v)
-        try { v.overlay.add(fb) } catch (e: Exception) {}
-        feedbackView = fb
+        feedbackView = null
         return v
     }
 
@@ -161,6 +159,48 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {}
     }
 
+
+    private val nextWordMap = mapOf(
+        "i" to listOf("am", "have", "love", "need", "want"),
+        "you" to listOf("are", "can", "have", "know", "too"),
+        "we" to listOf("are", "can", "will", "have", "need"),
+        "they" to listOf("are", "have", "will", "can"),
+        "how" to listOf("are", "is", "do", "about"),
+        "what" to listOf("is", "are", "do", "about"),
+        "thank" to listOf("you"),
+        "let's" to listOf("go", "see", "do", "pray"),
+        "good" to listOf("morning", "night", "job", "day"),
+        "god" to listOf("bless", "is", "loves"),
+        "love" to listOf("you", "it", "this"),
+        "see" to listOf("you", "it"),
+        "the" to listOf("best", "same", "lord", "world"),
+        "my" to listOf("wife", "family", "heart", "friend"),
+        "your" to listOf("own", "heart", "family"),
+        "have" to listOf("a", "to", "been"),
+        "going" to listOf("to", "home", "back"),
+        "cant" to listOf("wait", "believe", "stop"),
+        "can't" to listOf("wait", "believe", "stop")
+    )
+    private val commonNext = listOf("the", "and", "you", "to", "it", "is", "a", "that")
+
+    private fun predictNext(prev: String): List<String> {
+        val p = prev.lowercase().trim()
+        val mapped = nextWordMap[p]
+        return if (mapped != null) (mapped + commonNext).distinct().take(6)
+        else commonNext
+    }
+
+    private fun showNextWordSuggestions() {
+        try {
+            val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: return
+            val prev = before.trim().split(Regex("\\s+")).lastOrNull()?.trim() ?: return
+            if (prev.isEmpty()) return
+            val words = predictNext(prev)
+            lastWordLen = 0
+            showSuggestions(words, "")
+        } catch (e: Exception) {}
+    }
+
     private fun onSpace() {
         try {
             clearSuggestions()
@@ -175,6 +215,7 @@ class AimojiIME : InputMethodService() {
                 currentInputConnection?.commitText(" ", 1)
                 lastWasSpace = true
                 lastSpaceTime = now
+                showNextWordSuggestions()
             }
         } catch (e: Exception) {}
     }
@@ -572,6 +613,7 @@ class AimojiIME : InputMethodService() {
             val wPoints = ArrayList<FloatArray>(w.length)
             var missing = false
             for (ch in w) {
+                if (ch == '\'') continue
                 val c = centers[ch]
                 if (c == null) { missing = true; break }
                 wPoints.add(c)
@@ -961,10 +1003,10 @@ class AimojiIME : InputMethodService() {
             if (ThemeConfig.vibrateMs <= 0) return
             val vib = getSystemService(VIBRATOR_SERVICE) as Vibrator
             if (Build.VERSION.SDK_INT >= 26) {
-                vib.vibrate(VibrationEffect.createOneShot(8L, 70))
+                vib.vibrate(VibrationEffect.createOneShot(14L, 95))
             } else {
                 @Suppress("DEPRECATION")
-                vib.vibrate(8L)
+                vib.vibrate(14L)
             }
         } catch (e: Exception) {}
     }
