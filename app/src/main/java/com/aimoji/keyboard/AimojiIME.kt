@@ -99,7 +99,9 @@ class AimojiIME : InputMethodService() {
         setupDelete(v)
         styleBottom(v)
         updateShift()
-        feedbackView = null
+        val fb = KeyFeedbackDrawable(this, v)
+        try { v.overlay.add(fb) } catch (e: Exception) {}
+        feedbackView = fb
         return v
     }
 
