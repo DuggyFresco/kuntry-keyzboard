@@ -634,6 +634,14 @@ class AimojiIME : InputMethodService() {
                 i += 3
             }
             sb.append("\nranked=").append(ranked.take(8).joinToString("|"))
+            // Record the geometry the decoder actually used, so a trace can be replayed exactly.
+            sb.append("\nkbw=").append(rootView?.width ?: 0)
+            sb.append("\nkeymap=")
+            try {
+                for ((ch, c) in keyCenters()) {
+                    sb.append(ch).append(",").append(c[0].toInt()).append(",").append(c[1].toInt()).append(";")
+                }
+            } catch (e: Exception) {}
             getSharedPreferences("aimoji", MODE_PRIVATE).edit()
                 .putString("last_swipe_trace", sb.toString()).apply()
         } catch (e: Exception) {}
