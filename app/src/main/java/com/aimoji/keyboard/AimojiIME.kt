@@ -37,6 +37,9 @@ class AimojiIME : InputMethodService() {
     private var symbolsMode = false
     private var lastSpaceTime = 0L
     private var lastWasSpace = false
+    private var editorAction: Int = 0
+    private var multiLineField: Boolean = false
+    private var noEnterAction: Boolean = false
     private val learnedWords = mutableSetOf<String>()
     private lateinit var keysContainer: LinearLayout
     private lateinit var emojiRow: GridView
@@ -92,7 +95,8 @@ class AimojiIME : InputMethodService() {
         buildEmojis()
         wire(v, R.id.btnEmoji) { toggleMode() }
         wire(v, R.id.btnSpace) { onSpace() }
-        wire(v, R.id.btnReturn) { newline() }
+        wire(v, R.id.btnReturn) { handleEnter() }
+        wire(v, R.id.btnSearch) { onSearchKey() }
         wire(v, R.id.btnShift) { onShift() }
         wire(v, R.id.btnGear) { openSettings() }
         setupDelete(v)
@@ -259,6 +263,70 @@ class AimojiIME : InputMethodService() {
             currentInputConnection?.commitText("\n", 1)
             lastWasSpace = false
             autoCapNext()
+        } catch (e: Exception) {}
+    }
+
+    private fun captureEditorInfo(info: android.view.inputmethod.EditorInfo?) {
+        try {
+            if (info == null) return
+            val action = info.imeOptions and android.view.inputmethod.EditorInfo.IME_MASK_ACTION
+            multiLineField = (info.inputType and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+            noEnterAction =
+                (info.imeOptions and android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+            editorAction = if (action == android.view.inputmethod.EditorInfo.IME_ACTION_NONE) 0 else action
+        } catch (e: Exception) {}
+    }
+
+    private fun enterLabel(): String = when {
+        multiLineField -> "Enter \u21B5"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH -> "Search \uD83D\uDD0D"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEND -> "Send \u27A4"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_GO -> "Go \u27A4"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_NEXT -> "Next \u21B5"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_DONE -> "Done \u2713"
+        else -> "Enter \u21B5"
+    }
+
+    // Enter should submit when the field asks for an action. A raw newline is turned into a
+    // space by single-line search and chat fields, which is why it appeared to do nothing.
+    private fun handleEnter() {
+        try {
+            clearSuggestions()
+            buzz()
+            val ic = currentInputConnection ?: return
+            when {
+                multiLineField && !noEnterAction -> ic.commitText("\n", 1)
+                editorAction != 0 -> ic.performEditorAction(editorAction)
+                else -> sendEnterKeyEvent(ic)
+            }
+            lastWasSpace = false
+            autoCapNext()
+        } catch (e: Exception) {}
+    }
+
+    private fun sendEnterKeyEvent(ic: android.view.inputmethod.InputConnection) {
+        try {
+            val now = android.os.SystemClock.uptimeMillis()
+            ic.sendKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ENTER, 0))
+            ic.sendKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ENTER, 0))
+        } catch (e: Exception) {}
+    }
+
+    private fun onSearchKey() {
+        try {
+            clearSuggestions()
+            buzz()
+            val ic = currentInputConnection ?: return
+            val searchable = editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+                editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
+                editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+            if (searchable) {
+                ic.performEditorAction(editorAction)
+            } else {
+                ic.performEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)
+                sendEnterKeyEvent(ic)
+            }
+            lastWasSpace = false
         } catch (e: Exception) {}
     }
 
@@ -1008,15 +1076,15 @@ class AimojiIME : InputMethodService() {
     }
 
     private fun styleBottom(v: View) {
-        val ids = listOf(R.id.btnEmoji, R.id.btnShift, R.id.btnSpace, R.id.btnGear, R.id.btnDelete, R.id.btnReturn)
+        val ids = listOf(R.id.btnEmoji, R.id.btnShift, R.id.btnSpace, R.id.btnSearch, R.id.btnGear, R.id.btnDelete, R.id.btnReturn)
         for (id in ids) {
             try {
                 val b = v.findViewById<Button>(id)
                 if (id == R.id.btnReturn) {
                     b.background = InsetDrawable(enterDrawable(), dp(1), 0, dp(1), 0)
                     b.setTextColor(Color.WHITE)
-                    b.text = "Enter \u21B5"
-                    b.textSize = 15f
+                    b.text = enterLabel()
+                    b.textSize = 13f
                     val lp = b.layoutParams as LinearLayout.LayoutParams
                     lp.weight = 1.6f
                     b.layoutParams = lp
@@ -1033,6 +1101,7 @@ class AimojiIME : InputMethodService() {
         try {
             stopDelete()
             dismissPreview()
+            captureEditorInfo(info)
             ThemeConfig.load(this)
             rootView?.findViewById<View>(R.id.kbRoot)?.setBackgroundColor(ThemeConfig.bgHex.toColorInt())
             buildQwerty()
