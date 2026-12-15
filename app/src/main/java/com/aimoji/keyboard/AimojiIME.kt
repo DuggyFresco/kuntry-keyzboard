@@ -816,7 +816,9 @@ class AimojiIME : InputMethodService() {
                 shape * 2.2 + lenPenalty * 0.9 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             }
             // Swipe paths can include incidental keys; use candidate-letter coverage rather than requiring an exact path string.
-            if (w.contains("'") && wordCoverage >= 0.75) score -= 1.1
+            // Contractions are worth preferring only when the swipe actually supports them as a whole.
+            // Requiring half the captured path to be explained stops "we'll" winning a long noisy glide.
+            if (w.contains("'") && wordCoverage >= 0.75 && charSupport >= 0.5) score -= 1.1
             if (learnedWords.contains(w)) score -= 0.8
             if (!hasStrongLongerMatch && w.length <= 3 && w.last() == last &&
                 candidateSpan < kbWidth * 0.45 &&
