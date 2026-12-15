@@ -648,6 +648,8 @@ class AimojiIME : InputMethodService() {
                 val lengthScore = kotlin.math.abs(w.length - expectedLen) * 0.01
                 shape * 2.2 + lenPenalty * 0.9 + lengthScore + endPenalty + (1.0 - charSupport) * 0.20 + idx * 0.0000002
             }
+            val noApos = w.replace("'", "")
+            if (w.contains("'") && letters == noApos) score -= 1.1
             if (learnedWords.contains(w)) score -= 0.8
             if (w.length <= 3 && w.last() == last &&
                 (endpointSpan < kbWidth * 0.45 || straightness < 1.22)) {
@@ -778,8 +780,14 @@ class AimojiIME : InputMethodService() {
     private fun replaceWith(word: String) {
         try {
             if (lastWordLen > 0) currentInputConnection?.deleteSurroundingText(lastWordLen, 0)
-            currentInputConnection?.commitText(word + " ", 1)
-            lastWordLen = word.length + 1
+            val out = if (uppercase || shiftLocked) word.uppercase() else word
+            currentInputConnection?.commitText(out + " ", 1)
+            if (uppercase && !shiftLocked) {
+                uppercase = false
+                buildQwerty()
+                updateShift()
+            }
+            lastWordLen = out.length + 1
             learnedWords.add(word)
             try {
                 getSharedPreferences("aimoji", MODE_PRIVATE).edit()
