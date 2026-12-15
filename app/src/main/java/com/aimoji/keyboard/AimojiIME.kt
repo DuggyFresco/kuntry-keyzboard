@@ -53,8 +53,6 @@ class AimojiIME : InputMethodService() {
     private var glideStart = 0L
     private val glidePoints = mutableListOf<FloatArray>()
     private var glideEndChar: Char? = null
-    private var glideDownX = 0f
-    private var glideDownY = 0f
     private var glideLastX = 0f
     private var glideLastY = 0f
 
@@ -398,14 +396,22 @@ class AimojiIME : InputMethodService() {
         keysContainer.addView(row)
     }
 
+    private fun pathTravelDistance(): Float {
+        var total = 0f
+        for (i in 1 until glidePoints.size) {
+            val dx = glidePoints[i][0] - glidePoints[i - 1][0]
+            val dy = glidePoints[i][1] - glidePoints[i - 1][1]
+            total += kotlin.math.sqrt(dx * dx + dy * dy)
+        }
+        return total
+    }
+
     private fun handleGlide(view: View, c: Char, ev: MotionEvent): Boolean {
         return try {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     glidePath = c.toString()
                     glideEndChar = null
-                    glideDownX = ev.rawX
-                    glideDownY = ev.rawY
                     glideLastX = ev.rawX
                     glideLastY = ev.rawY
                     glidePoints.clear()
@@ -426,12 +432,16 @@ class AimojiIME : InputMethodService() {
                     glideLastX = ev.rawX
                     glideLastY = ev.rawY
                     glideEndChar = nearestKeyAny(ev.rawX, ev.rawY)
-                    val dx = ev.rawX - glideDownX
-                    val dy = ev.rawY - glideDownY
-                    val moved = kotlin.math.sqrt(dx * dx + dy * dy)
-                    val quick = System.currentTimeMillis() - glideStart < 2500
-                    if (moved > dp(24) && quick) commitGlide(glidePath)
-                    else type(c.toString())
+                    val travelled = pathTravelDistance()
+                    val durationMs = System.currentTimeMillis() - glideStart
+                    val crossedKeys = glidePath.length > 1 ||
+                        (glideEndChar != null && glideEndChar != c)
+                    if (travelled > dp(24) && crossedKeys) {
+                        commitGlide(glidePath, travelled, durationMs)
+                    } else {
+                        if (travelled > dp(10)) saveTrace(glidePath, emptyList(), travelled, durationMs, false)
+                        type(c.toString())
+                    }
                     handler.postDelayed({ feedbackView?.clear() }, 120L)
                     true
                 }
@@ -540,9 +550,12 @@ class AimojiIME : InputMethodService() {
     }
 
 
-    private fun saveTrace(path: String, ranked: List<String>) {
+    private fun saveTrace(path: String, ranked: List<String>, travelPx: Float, durationMs: Long, wasSwipe: Boolean) {
         try {
             val sb = StringBuilder()
+            sb.append("gesture=").append(if (wasSwipe) "swipe" else "tap-classified").append("\n")
+            sb.append("travel_px=").append(travelPx.toInt()).append("\n")
+            sb.append("duration_ms=").append(durationMs).append("\n")
             sb.append("letters=").append(path).append("\n")
             sb.append("end=").append(glideEndChar ?: '?').append("\n")
             sb.append("points=")
@@ -564,7 +577,7 @@ class AimojiIME : InputMethodService() {
         else -> word
     }
 
-    private fun commitGlide(path: String) {
+    private fun commitGlide(path: String, travelPx: Float, durationMs: Long) {
         try {
             val ranked = rankWords(path)
             val picked = ranked.firstOrNull() ?: guessWord(path)
@@ -577,7 +590,7 @@ class AimojiIME : InputMethodService() {
                 updateShift()
             }
             lastWordLen = word.length + 1
-            saveTrace(path, ranked)
+            saveTrace(path, ranked, travelPx, durationMs, true)
             showSuggestions(ranked, glidePath)
         } catch (e: Exception) {}
     }
