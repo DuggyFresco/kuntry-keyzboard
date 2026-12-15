@@ -618,6 +618,9 @@ class AimojiIME : InputMethodService() {
     }
 
 
+    private var lastCenters: Map<Char, FloatArray> = emptyMap()
+    private var lastKbWidth: Float = 0f
+
     private fun saveTrace(path: String, ranked: List<String>, travelPx: Float, durationMs: Long, wasSwipe: Boolean) {
         try {
             val sb = StringBuilder()
@@ -635,10 +638,11 @@ class AimojiIME : InputMethodService() {
             }
             sb.append("\nranked=").append(ranked.take(8).joinToString("|"))
             // Record the geometry the decoder actually used, so a trace can be replayed exactly.
-            sb.append("\nkbw=").append(rootView?.width ?: 0)
+            sb.append("\nkbw=").append(lastKbWidth.toInt())
             sb.append("\nkeymap=")
             try {
-                for ((ch, c) in keyCenters()) {
+                for (ch in ('a'..'z')) {
+                    val c = lastCenters[ch] ?: continue
                     sb.append(ch).append(",").append(c[0].toInt()).append(",").append(c[1].toInt()).append(";")
                 }
             } catch (e: Exception) {}
@@ -739,8 +743,10 @@ class AimojiIME : InputMethodService() {
         val first = letters.first()
         val last = glideEndChar ?: letters.last()
         val centers = keyCenters()
+        lastCenters = centers
         val actual = samplePath(glidePoints, 16)
         val kbWidth = (rootView?.width ?: 1).toFloat().coerceAtLeast(1f)
+        lastKbWidth = kbWidth
         var actualLen = 0.0
         for (i in 1 until actual.size) {
             val dx = (actual[i][0] - actual[i - 1][0]).toDouble()
