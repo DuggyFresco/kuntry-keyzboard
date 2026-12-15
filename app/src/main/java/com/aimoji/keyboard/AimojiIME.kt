@@ -34,6 +34,7 @@ class AimojiIME : InputMethodService() {
 
     private var uppercase = false
     private var shiftLocked = false
+    private var symbolsMode = false
     private var lastSpaceTime = 0L
     private var lastWasSpace = false
     private val learnedWords = mutableSetOf<String>()
@@ -283,9 +284,16 @@ class AimojiIME : InputMethodService() {
             letterKeys.clear()
             keysContainer.addView(punctuationRow())
             if (ThemeConfig.showNumberRow) keysContainer.addView(numberStrip())
-            addLetterRow("qwertyuiop", 0f)
-            addLetterRow("asdfghjkl", 0.5f)
-            addLetterRow("zxcvbnm", 1.5f)
+            if (symbolsMode) {
+                addSymbolRow(listOf("(", ")", "[", "]", "{", "}", "<", ">", "|"))
+                addSymbolRow(listOf("\$", "¢", "€", "£", "¥", "%", "‰", "°", "^"))
+                addSymbolRow(listOf("+", "=", "@", "#", "&", "*", "/", "\\", "~"))
+                addSymbolRow(listOf("`", "_", "©", "®", "™", "✓", "•", "√", "π"))
+            } else {
+                addLetterRow("qwertyuiop", 0f)
+                addLetterRow("asdfghjkl", 0.5f)
+                addLetterRow("zxcvbnm", 1.5f)
+            }
         } catch (e: Exception) {}
     }
 
@@ -301,7 +309,32 @@ class AimojiIME : InputMethodService() {
             b.setOnClickListener { type(symbol) }
             row.addView(b)
         }
+        val toggle = keyButton(if (symbolsMode) "ABC" else "?123")
+        toggle.textSize = 11f
+        toggle.layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+            setMargins(dp(1), dp(2), dp(1), dp(2))
+        }
+        toggle.setOnClickListener {
+            symbolsMode = !symbolsMode
+            buildQwerty()
+        }
+        row.addView(toggle)
         return row
+    }
+
+    private fun addSymbolRow(symbols: List<String>) {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        for (symbol in symbols) {
+            val b = keyButton(symbol)
+            b.textSize = 18f
+            b.layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                setMargins(dp(1), dp(2), dp(1), dp(2))
+            }
+            b.setOnClickListener { type(symbol) }
+            row.addView(b)
+        }
+        keysContainer.addView(row)
     }
 
     private fun stripKey(label: String, textSize: Float = 16f): Button {
