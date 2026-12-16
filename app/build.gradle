@@ -2,7 +2,7 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
     namespace "com.aimoji.keyboard"
     compileSdk 36
-    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 36; versionCode 65; versionName "5.24-build211" }
+    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 36; versionCode 66; versionName "5.25-build212" }
     signingConfigs {
         debug {
             storeFile file("testkey.p12")
@@ -20,7 +20,22 @@ android {
     kotlinOptions { jvmTarget = '17' }
 }
 
-apply from: '../signing.gradle'
+// --- Release signing (added) ---
+def hasReleaseSecrets = project.hasProperty('KP_STORE_FILE') && project.hasProperty('KP_STORE_PASSWORD')
+if (hasReleaseSecrets) {
+    def tmpDir = file("${buildDir}/signing")
+    tmpDir.mkdirs()
+    def ksFile = new File(tmpDir, 'upload.jks')
+    ksFile.bytes = java.util.Base64.decoder.decode(project.property('KP_STORE_FILE').toString())
+    android.signingConfigs.register('release') {
+        storeFile ksFile
+        storePassword project.property('KP_STORE_PASSWORD').toString()
+        keyAlias project.hasProperty('KP_KEY_ALIAS') ? project.property('KP_KEY_ALIAS').toString() : 'kuntry'
+        keyPassword project.hasProperty('KP_KEY_PASSWORD') ? project.property('KP_KEY_PASSWORD').toString() : project.property('KP_STORE_PASSWORD').toString()
+        storeType 'PKCS12'
+    }
+    android.buildTypes.release.signingConfig = android.signingConfigs.getByName('release')
+}
 dependencies {
     implementation "androidx.appcompat:appcompat:1.6.1"
     implementation "androidx.core:core-ktx:1.12.0"
