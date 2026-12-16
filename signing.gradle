@@ -1,0 +1,40 @@
+// Release signing from GitHub Actions secrets. Falls back to a local keystore.properties
+// (gitignored) for local builds. Never commit the keystore or its passwords.
+import java.util.Base64
+
+def hasReleaseSecrets = project.hasProperty('KP_STORE_FILE') && project.hasProperty('KP_STORE_PASSWORD')
+def hasLocalProps = file('../keystore.properties').exists()
+
+android {
+    signingConfigs {
+        release {
+            if (hasReleaseSecrets) {
+                def tmpDir = file("${buildDir}/signing")
+                tmpDir.mkdirs()
+                def ksFile = new File(tmpDir, 'upload.jks')
+                ksFile.bytes = Base64.decoder.decode(project.property('KP_STORE_FILE').toString())
+                storeFile ksFile
+                storePassword project.property('KP_STORE_PASSWORD').toString()
+                keyAlias project.hasProperty('KP_KEY_ALIAS') ? project.property('KP_KEY_ALIAS').toString() : 'kuntry'
+                keyPassword project.hasProperty('KP_KEY_PASSWORD') ? project.property('KP_KEY_PASSWORD').toString() : project.property('KP_STORE_PASSWORD').toString()
+                storeType 'PKCS12'
+            } else if (hasLocalProps) {
+                def props = new Properties()
+                props.load(new FileInputStream(file('../keystore.properties')))
+                storeFile file(props['storeFile'])
+                storePassword props['storePassword']
+                keyAlias props['keyAlias']
+                keyPassword props['keyPassword']
+                storeType 'PKCS12'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (hasReleaseSecrets || hasLocalProps) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+        }
+    }
+}
