@@ -56,6 +56,10 @@ jobs:
             unzip -l app/build/outputs/bundle/release/*.aab 2>/dev/null | grep -i "META-INF" | head -5 || echo "(none)"
             echo "gradle signing lines:"
             grep -i "SIGNING:" bundle.log 2>/dev/null || echo "(no SIGNING lines in bundle.log)"
+            echo "gradle failure tail:"
+            grep -A6 -i "What went wrong" bundle.log 2>/dev/null | head -30 || true
+            echo "env lengths in this step:"
+            env | grep '^KP_' | while IFS='=' read -r k v; do echo "$k len=${#v}"; done || true
             echo "tasks executed:"
             grep -E "^> Task :app:(sign|bundle|package)" bundle.log 2>/dev/null | head -20 || true
           } >> signing-state.txt
@@ -64,6 +68,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with: { name: build-logs, path: full.log }
+      - name: Upload signing report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: signing-report, path: signing-state.txt }
       - uses: actions/upload-artifact@v4
         with: { name: kuntry-keyzboard-apk, path: app/build/outputs/apk/debug/*.apk }
       - name: Publish test APK release
