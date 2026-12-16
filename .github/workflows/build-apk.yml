@@ -15,8 +15,14 @@ jobs:
         run: |
           set -o pipefail
           gradle :app:assembleDebug --stacktrace 2>&1 | tee full.log
+      - name: Check whether signing secrets exist
+        id: signcheck
+        env:
+          KP_STORE_FILE: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KP_STORE_FILE" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "have=0" >> "$GITHUB_OUTPUT"; fi
       - name: Build signed release bundle
-        if: ${{ secrets.KEYSTORE_B64 != '' }}
+        if: steps.signcheck.outputs.have == '1'
         env:
           KP_STORE_FILE: ${{ secrets.KEYSTORE_B64 }}
           KP_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -40,7 +46,7 @@ jobs:
           prerelease: true
           files: app/build/outputs/apk/debug/*.apk
       - name: Publish signed bundle
-        if: ${{ secrets.KEYSTORE_B64 != '' && success() }}
+        if: steps.signcheck.outputs.have == '1' && success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
