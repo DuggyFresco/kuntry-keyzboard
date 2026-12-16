@@ -43,6 +43,10 @@ jobs:
             jarsigner -verify app/build/outputs/bundle/release/*.aab 2>&1 | tail -5 || true
             echo "META-INF in aab:"
             unzip -l app/build/outputs/bundle/release/*.aab 2>/dev/null | grep -i "META-INF" | head -5 || echo "(none)"
+            echo "gradle signing lines:"
+            grep -i "SIGNING:" bundle.log 2>/dev/null || echo "(no SIGNING lines in bundle.log)"
+            echo "tasks executed:"
+            grep -E "^> Task :app:(sign|bundle|package)" bundle.log 2>/dev/null | head -20 || true
           } > signing-state.txt
           cat signing-state.txt
       - name: Upload logs always
