@@ -38,6 +38,12 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Kuntry Keyzboard build ${{ github.run_number }}
           prerelease: true
-          files: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/bundle/release/*.aab
+          files: app/build/outputs/apk/debug/*.apk
+      - name: Publish signed bundle
+        if: ${{ secrets.KEYSTORE_B64 != '' && success() }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Kuntry Keyzboard build ${{ github.run_number }}
+          prerelease: true
+          files: app/build/outputs/bundle/release/*.aab
