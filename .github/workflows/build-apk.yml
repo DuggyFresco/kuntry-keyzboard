@@ -31,6 +31,20 @@ jobs:
         run: |
           set -o pipefail
           gradle :app:bundleRelease --stacktrace 2>&1 | tee bundle.log
+
+      - name: Report signing state
+        if: always()
+        run: |
+          {
+            echo "signcheck.have=${{ steps.signcheck.outputs.have }}"
+            echo "aab exists:"
+            ls -l app/build/outputs/bundle/release/ 2>&1 || true
+            echo "jarsigner verify:"
+            jarsigner -verify app/build/outputs/bundle/release/*.aab 2>&1 | tail -5 || true
+            echo "META-INF in aab:"
+            unzip -l app/build/outputs/bundle/release/*.aab 2>/dev/null | grep -i "META-INF" | head -5 || echo "(none)"
+          } > signing-state.txt
+          cat signing-state.txt
       - name: Upload logs always
         if: always()
         uses: actions/upload-artifact@v4
@@ -44,7 +58,9 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Kuntry Keyzboard build ${{ github.run_number }}
           prerelease: true
-          files: app/build/outputs/apk/debug/*.apk
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            signing-state.txt
       - name: Publish signed bundle
         if: steps.signcheck.outputs.have == '1' && success()
         uses: softprops/action-gh-release@v2
