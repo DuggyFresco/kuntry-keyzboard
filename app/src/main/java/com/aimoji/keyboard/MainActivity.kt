@@ -222,7 +222,17 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, dp(10))
         })
-        setContentView(ScrollView(this).apply { addView(root) })
+        val scrollRoot = ScrollView(this)
+        scrollRoot.addView(root)
+        try {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scrollRoot) { view, insets ->
+                val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+            androidx.core.view.ViewCompat.requestApplyInsets(scrollRoot)
+        } catch (e: Exception) {}
+        setContentView(scrollRoot)
     }
 
     // Read the installed build instead of a hardcoded label, so Settings always matches the APK.
