@@ -2,7 +2,7 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
     namespace "com.aimoji.keyboard"
     compileSdk 36
-    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 36; versionCode 66; versionName "5.25-build212" }
+    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 36; versionCode 67; versionName "5.26-build213" }
     signingConfigs {
         debug {
             storeFile file("testkey.p12")
@@ -21,20 +21,32 @@ android {
 }
 
 // --- Release signing (added) ---
-def hasReleaseSecrets = project.hasProperty('KP_STORE_FILE') && project.hasProperty('KP_STORE_PASSWORD')
+// Read from the environment, which is how Actions secrets arrive reliably.
+// Project properties from -P flags are easy to lose across configuration.
+def kpStoreFile = System.getenv('KP_STORE_FILE')
+def kpStorePassword = System.getenv('KP_STORE_PASSWORD')
+def hasReleaseSecrets = kpStoreFile != null && !kpStoreFile.isEmpty() && kpStorePassword != null && !kpStorePassword.isEmpty()
+println 'SIGNING: hasReleaseSecrets=' + hasReleaseSecrets
 if (hasReleaseSecrets) {
     def tmpDir = file("${buildDir}/signing")
     tmpDir.mkdirs()
     def ksFile = new File(tmpDir, 'upload.jks')
-    ksFile.bytes = java.util.Base64.decoder.decode(project.property('KP_STORE_FILE').toString())
-    android.signingConfigs.register('release') {
-        storeFile ksFile
-        storePassword project.property('KP_STORE_PASSWORD').toString()
-        keyAlias project.hasProperty('KP_KEY_ALIAS') ? project.property('KP_KEY_ALIAS').toString() : 'kuntry'
-        keyPassword project.hasProperty('KP_KEY_PASSWORD') ? project.property('KP_KEY_PASSWORD').toString() : project.property('KP_STORE_PASSWORD').toString()
-        storeType 'PKCS12'
+    ksFile.bytes = java.util.Base64.decoder.decode(kpStoreFile)
+    println 'SIGNING: wrote keystore ' + ksFile.absolutePath + ' len=' + ksFile.length()
+    android.signingConfigs {
+        release {
+            storeFile ksFile
+            storePassword kpStorePassword
+            keyAlias System.getenv('KP_KEY_ALIAS') ?: 'kuntry'
+            keyPassword System.getenv('KP_KEY_PASSWORD') ?: kpStorePassword
+            storeType 'PKCS12'
+        }
     }
-    android.buildTypes.release.signingConfig = android.signingConfigs.getByName('release')
+    android.buildTypes {
+        release {
+            signingConfig android.signingConfigs.getByName('release')
+        }
+    }
 }
 dependencies {
     implementation "androidx.appcompat:appcompat:1.6.1"
