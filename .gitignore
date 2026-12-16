@@ -1,0 +1,9 @@
+# Never commit signing material or build outputs
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing/
+app/build/
+build/
+.gradle/
