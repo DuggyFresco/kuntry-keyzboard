@@ -2,7 +2,7 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
     namespace "com.aimoji.keyboard"
     compileSdk 36
-    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 36; versionCode 67; versionName "5.26-build213" }
+    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 36; versionCode 68; versionName "5.27-build214" }
     signingConfigs {
         debug {
             storeFile file("testkey.p12")
@@ -27,6 +27,9 @@ def kpStoreFile = System.getenv('KP_STORE_FILE')
 def kpStorePassword = System.getenv('KP_STORE_PASSWORD')
 def hasReleaseSecrets = kpStoreFile != null && !kpStoreFile.isEmpty() && kpStorePassword != null && !kpStorePassword.isEmpty()
 println 'SIGNING: hasReleaseSecrets=' + hasReleaseSecrets
+println 'SIGNING: kpStoreFileLen=' + (kpStoreFile == null ? 'null' : kpStoreFile.length())
+println 'SIGNING: kpStorePasswordLen=' + (kpStorePassword == null ? 'null' : kpStorePassword.length())
+println 'SIGNING: envHasKP=' + System.getenv().keySet().findAll { it.startsWith('KP_') }.join(',')
 if (hasReleaseSecrets) {
     def tmpDir = file("${buildDir}/signing")
     tmpDir.mkdirs()
