@@ -351,7 +351,9 @@ class AimojiIME : InputMethodService() {
             val selected = currentInputConnection?.getSelectedText(0)?.toString()
             if (!selected.isNullOrBlank()) return selected.trim()
             val before = currentInputConnection?.getTextBeforeCursor(120, 0)?.toString().orEmpty()
-            before.trim().split(Regex("\\s+")).lastOrNull { it.isNotBlank() }?.trim().orEmpty()
+            val words = before.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+            // A short phrase reads better as a query than its final word alone.
+            if (words.size in 1..6) words.joinToString(" ") else words.lastOrNull().orEmpty()
         } catch (e: Exception) {
             ""
         }
@@ -375,10 +377,9 @@ class AimojiIME : InputMethodService() {
             buzz()
             val ic = currentInputConnection
             val action = liveAction()
-            val searchable = action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
-                action == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
-                action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND
-            if (searchable && ic != null) {
+            // Only a real search action belongs here. Send/Next/Done must never fire from the
+            // search key, or it just sends the message the user was still writing.
+            if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH && ic != null) {
                 ic.performEditorAction(action)
             } else {
                 openWebSearch(textToSearch())
