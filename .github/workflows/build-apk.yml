@@ -15,6 +15,16 @@ jobs:
         run: |
           set -o pipefail
           gradle :app:assembleDebug --stacktrace 2>&1 | tee full.log
+      - name: Build signed release bundle
+        if: ${{ secrets.KEYSTORE_B64 != '' }}
+        env:
+          KP_STORE_FILE: ${{ secrets.KEYSTORE_B64 }}
+          KP_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KP_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KP_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          gradle :app:bundleRelease --stacktrace 2>&1 | tee bundle.log
       - name: Upload logs always
         if: always()
         uses: actions/upload-artifact@v4
@@ -28,4 +38,6 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Kuntry Keyzboard build ${{ github.run_number }}
           prerelease: true
-          files: app/build/outputs/apk/debug/*.apk
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/bundle/release/*.aab
