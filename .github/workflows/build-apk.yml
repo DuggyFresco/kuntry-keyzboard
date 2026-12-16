@@ -19,8 +19,18 @@ jobs:
         id: signcheck
         env:
           KP_STORE_FILE: ${{ secrets.KEYSTORE_B64 }}
+          LEN_KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          LEN_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          LEN_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          LEN_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KP_STORE_FILE" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "have=0" >> "$GITHUB_OUTPUT"; fi
+          {
+            echo "len KEYSTORE_B64=${#LEN_KEYSTORE_B64}"
+            echo "len KEYSTORE_PASSWORD=${#LEN_KEYSTORE_PASSWORD}"
+            echo "len KEY_ALIAS=${#LEN_KEY_ALIAS}"
+            echo "len KEY_PASSWORD=${#LEN_KEY_PASSWORD}"
+          } >> signing-state.txt
       - name: Build signed release bundle
         if: steps.signcheck.outputs.have == '1'
         env:
@@ -48,7 +58,7 @@ jobs:
             grep -i "SIGNING:" bundle.log 2>/dev/null || echo "(no SIGNING lines in bundle.log)"
             echo "tasks executed:"
             grep -E "^> Task :app:(sign|bundle|package)" bundle.log 2>/dev/null | head -20 || true
-          } > signing-state.txt
+          } >> signing-state.txt
           cat signing-state.txt
       - name: Upload logs always
         if: always()
