@@ -80,6 +80,7 @@ class AimojiIME : InputMethodService() {
     override fun onCreateInputView(): View {
         val v = layoutInflater.inflate(R.layout.keyboard_view, null)
         rootView = v
+        applyEdgeToEdgeInsets(v)
         keysContainer = v.findViewById(R.id.keysContainer)
         emojiRow = v.findViewById(R.id.emojiGrid)
         ThemeConfig.load(this)
@@ -332,6 +333,35 @@ class AimojiIME : InputMethodService() {
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun navBarHeightPx(): Int {
+        return try {
+            val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+            if (id > 0) resources.getDimensionPixelSize(id) else dp(48)
+        } catch (e: Exception) {
+            dp(48)
+        }
+    }
+
+    // Android 16 draws apps edge to edge, so the keyboard would slide under the navigation
+    // bar and clip the bottom row. Pad the root by the real system bar insets instead.
+    private fun applyEdgeToEdgeInsets(v: View) {
+        try {
+            val root = v.findViewById<View>(R.id.kbRoot) ?: return
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+                try {
+                    val bars = insets.getInsets(
+                        androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                            androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                    )
+                    val bottom = if (bars.bottom > 0) bars.bottom else navBarHeightPx()
+                    view.setPadding(dp(6), dp(6), dp(6), dp(6) + bottom)
+                } catch (e: Exception) {}
+                insets
+            }
+            androidx.core.view.ViewCompat.requestApplyInsets(root)
+        } catch (e: Exception) {}
+    }
 
     private fun keyButton(label: String): Button {
         val b = Button(this)
