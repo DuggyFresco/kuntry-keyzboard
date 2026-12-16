@@ -280,13 +280,36 @@ class AimojiIME : InputMethodService() {
     }
 
     private fun enterLabel(): String = when {
-        multiLineField -> "Enter \u21B5"
-        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH -> "Search \uD83D\uDD0D"
-        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEND -> "Send \u27A4"
-        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_GO -> "Go \u27A4"
-        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_NEXT -> "Next \u21B5"
-        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_DONE -> "Done \u2713"
-        else -> "Enter \u21B5"
+        multiLineField -> "Enter"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH -> "Search"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEND -> "Send"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_GO -> "Go"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_NEXT -> "Next"
+        editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_DONE -> "Done"
+        else -> "Enter"
+    }
+
+    // Read the field's action live at press time. A cached copy can be stale and made the
+    // Enter key silently do nothing in some apps.
+    private fun liveEditorInfo(): android.view.inputmethod.EditorInfo? = currentInputEditorInfo
+
+    private fun liveAction(): Int {
+        return try {
+            val info = liveEditorInfo() ?: return 0
+            val action = info.imeOptions and android.view.inputmethod.EditorInfo.IME_MASK_ACTION
+            if (action == android.view.inputmethod.EditorInfo.IME_ACTION_NONE) 0 else action
+        } catch (e: Exception) {
+            0
+        }
+    }
+
+    private fun liveMultiLine(): Boolean {
+        return try {
+            val info = liveEditorInfo() ?: return false
+            (info.inputType and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+        } catch (e: Exception) {
+            false
+        }
     }
 
     // Enter should submit when the field asks for an action. A raw newline is turned into a
@@ -296,37 +319,69 @@ class AimojiIME : InputMethodService() {
             clearSuggestions()
             buzz()
             val ic = currentInputConnection ?: return
+            val action = liveAction()
+            val info = liveEditorInfo()
+            val noAction = info != null &&
+                (info.imeOptions and android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
             when {
-                multiLineField && !noEnterAction -> ic.commitText("\n", 1)
-                editorAction != 0 -> ic.performEditorAction(editorAction)
-                else -> sendEnterKeyEvent(ic)
+                action != 0 -> ic.performEditorAction(action)
+                liveMultiLine() && !noAction -> ic.commitText("\n", 1)
+                else -> {
+                    if (!sendEnterKeyEvent(ic)) ic.performEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE)
+                }
             }
             lastWasSpace = false
             autoCapNext()
         } catch (e: Exception) {}
     }
 
-    private fun sendEnterKeyEvent(ic: android.view.inputmethod.InputConnection) {
-        try {
+    private fun sendEnterKeyEvent(ic: android.view.inputmethod.InputConnection): Boolean {
+        return try {
             val now = android.os.SystemClock.uptimeMillis()
             ic.sendKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ENTER, 0))
             ic.sendKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ENTER, 0))
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun textToSearch(): String {
+        return try {
+            val selected = currentInputConnection?.getSelectedText(0)?.toString()
+            if (!selected.isNullOrBlank()) return selected.trim()
+            val before = currentInputConnection?.getTextBeforeCursor(120, 0)?.toString().orEmpty()
+            before.trim().split(Regex("\\s+")).lastOrNull { it.isNotBlank() }?.trim().orEmpty()
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private fun openWebSearch(query: String) {
+        try {
+            val url = if (query.isBlank()) "https://www.google.com"
+            else "https://www.google.com/search?q=" + android.net.Uri.encode(query)
+            val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
         } catch (e: Exception) {}
     }
 
+    // The search key must always do something visible. If the app declares a search/send/go
+    // action we fire it; otherwise we search the current word on the web.
     private fun onSearchKey() {
         try {
             clearSuggestions()
             buzz()
-            val ic = currentInputConnection ?: return
-            val searchable = editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
-                editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
-                editorAction == android.view.inputmethod.EditorInfo.IME_ACTION_SEND
-            if (searchable) {
-                ic.performEditorAction(editorAction)
+            val ic = currentInputConnection
+            val action = liveAction()
+            val searchable = action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+                action == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
+                action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+            if (searchable && ic != null) {
+                ic.performEditorAction(action)
             } else {
-                ic.performEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)
-                sendEnterKeyEvent(ic)
+                openWebSearch(textToSearch())
             }
             lastWasSpace = false
         } catch (e: Exception) {}
@@ -1152,18 +1207,25 @@ class AimojiIME : InputMethodService() {
         for (id in ids) {
             try {
                 val b = v.findViewById<Button>(id)
+                // A wrapped second line made the Enter key taller than the rest of the row.
+                b.isAllCaps = false
+                b.maxLines = 1
+                b.isSingleLine = true
+                b.setPadding(dp(2), 0, dp(2), 0)
+                val lp = b.layoutParams as LinearLayout.LayoutParams
+                lp.height = dp(50)
                 if (id == R.id.btnReturn) {
                     b.background = InsetDrawable(enterDrawable(), dp(1), 0, dp(1), 0)
                     b.setTextColor(Color.WHITE)
                     b.text = enterLabel()
-                    b.textSize = 13f
-                    val lp = b.layoutParams as LinearLayout.LayoutParams
+                    b.textSize = 12f
                     lp.weight = 1.6f
-                    b.layoutParams = lp
                 } else {
                     b.background = InsetDrawable(keyDrawable(), dp(1), 0, dp(1), 0)
                     b.setTextColor(keyTextColor())
+                    b.textSize = 15f
                 }
+                b.layoutParams = lp
             } catch (e: Exception) {}
         }
     }
