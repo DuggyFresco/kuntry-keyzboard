@@ -46,6 +46,7 @@ class AimojiIME : InputMethodService() {
     private var emojiMode = false
     private var rootView: View? = null
     private var feedbackView: KeyFeedbackDrawable? = null
+    private var feedbackClearRun: Runnable? = null
     private var suggestRow: LinearLayout? = null
     private var lastWordLen = 0
     private var preview: PopupWindow? = null
@@ -510,7 +511,15 @@ class AimojiIME : InputMethodService() {
                         if (travelled > dp(10)) saveTrace(glidePath, emptyList(), travelled, durationMs, false)
                         type(c.toString())
                     }
-                    handler.postDelayed({ feedbackView?.clear() }, 120L)
+                    feedbackClearRun?.let { handler.removeCallbacks(it) }
+                    val clearRun = Runnable { feedbackView?.clear() }
+                    feedbackClearRun = clearRun
+                    handler.postDelayed(clearRun, 120L)
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    feedbackClearRun?.let { handler.removeCallbacks(it) }
+                    feedbackView?.clear()
                     true
                 }
                 else -> false
@@ -1252,13 +1261,18 @@ class AimojiIME : InputMethodService() {
             fx = x
             fy = y
             kw = keyWidth.toFloat()
+            // ViewOverlay drawables have empty bounds unless set, which broke both the
+            // horizontal clamp and invalidation, leaving a stale letter floating on screen.
+            if (host.width > 0 && host.height > 0) setBounds(0, 0, host.width, host.height)
             invalidateSelf()
         }
 
         fun clear() {
             pts.clear()
             ch = null
+            if (host.width > 0 && host.height > 0) setBounds(0, 0, host.width, host.height)
             invalidateSelf()
+            host.invalidate()
         }
 
         override fun draw(canvas: Canvas) {
@@ -1278,7 +1292,7 @@ class AimojiIME : InputMethodService() {
             val c = ch ?: return
             val w = kw.coerceAtLeast(dp(36).toFloat())
             val h = dp(54).toFloat()
-            val left = (fx - loc[0] - w / 2f).coerceIn(0f, (bounds.width() - w).coerceAtLeast(0f))
+            val left = (fx - loc[0] - w / 2f).coerceIn(0f, (host.width - w).coerceAtLeast(0f))
             val top = (fy - loc[1] - h - dp(10)).coerceAtLeast(0f)
             rect.set(left, top, left + w, top + h)
             bubble.color = accent
