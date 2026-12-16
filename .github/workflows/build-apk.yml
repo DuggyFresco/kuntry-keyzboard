@@ -31,7 +31,7 @@ jobs:
         run: |
           set -o pipefail
           export KP_STORE_FILE="$KP_STORE_FILE_B64"
-          gradle :app:bundleRelease --stacktrace 2>&1 | tee bundle.log
+          gradle :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee bundle.log
 
       - name: Report signing state
         if: always()
