@@ -24,12 +24,13 @@ jobs:
       - name: Build signed release bundle
         if: steps.signcheck.outputs.have == '1'
         env:
-          KP_STORE_FILE: ${{ secrets.KEYSTORE_B64 }}
+          KP_STORE_FILE_B64: ${{ secrets.KEYSTORE_B64 }}
           KP_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KP_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KP_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
+          export KP_STORE_FILE="$KP_STORE_FILE_B64"
           gradle :app:bundleRelease --stacktrace 2>&1 | tee bundle.log
 
       - name: Report signing state
