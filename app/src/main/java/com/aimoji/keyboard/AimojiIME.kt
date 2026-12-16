@@ -138,6 +138,12 @@ class AimojiIME : InputMethodService() {
         try {
             clearSuggestions()
             buzz()
+            // Punctuation hugs the previous word: "word ," becomes "word,".
+            val isPunct = s.length == 1 && !s[0].isLetterOrDigit() && s != " "
+            if (isPunct) {
+                val before = currentInputConnection?.getTextBeforeCursor(1, 0)?.toString()
+                if (before == " ") currentInputConnection?.deleteSurroundingText(1, 0)
+            }
             val text = if (uppercase || shiftLocked) s.uppercase() else s
             currentInputConnection?.commitText(text, 1)
             lastWasSpace = false
@@ -202,9 +208,8 @@ class AimojiIME : InputMethodService() {
             val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: return
             val prev = before.trim().split(Regex("\\s+")).lastOrNull()?.trim() ?: return
             if (prev.isEmpty()) return
-            val words = predictNext(prev)
             lastWordLen = 0
-            showSuggestions(words, "")
+            showMixedSuggestions(emptyList(), prev.lowercase())
         } catch (e: Exception) {}
     }
 
@@ -219,6 +224,7 @@ class AimojiIME : InputMethodService() {
                 lastWasSpace = false
                 autoCapNext()
             } else {
+                autocorrectPreviousWord()
                 currentInputConnection?.commitText(" ", 1)
                 lastWasSpace = true
                 lastSpaceTime = now
@@ -766,7 +772,7 @@ class AimojiIME : InputMethodService() {
             }
             lastWordLen = word.length + 1
             saveTrace(path, ranked, travelPx, durationMs, true)
-            showSuggestions(ranked, glidePath)
+            showMixedSuggestions(ranked.drop(1).take(3), picked.lowercase())
         } catch (e: Exception) {}
     }
 
@@ -1055,6 +1061,133 @@ class AimojiIME : InputMethodService() {
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
             ))
             row.visibility = View.VISIBLE
+        } catch (e: Exception) {}
+    }
+
+    private val dictionarySet by lazy { dictionary.map { it.lowercase() }.toSet() }
+
+    private fun editDistance(a: String, b: String): Int {
+        val dp = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 0..a.length) dp[i][0] = i
+        for (j in 0..b.length) dp[0][j] = j
+        for (i in 1..a.length) {
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                dp[i][j] = minOf(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost)
+            }
+        }
+        return dp[a.length][b.length]
+    }
+
+    // Conservative correction for tapped words: only fires on an unknown lowercase word
+    // with a very close dictionary match. Capitalized words (names) are never touched.
+    private fun autocorrectPreviousWord() {
+        try {
+            val ic = currentInputConnection ?: return
+            val before = ic.getTextBeforeCursor(60, 0)?.toString() ?: return
+            val word = Regex("[A-Za-z']+$").find(before)?.value ?: return
+            if (word.length < 3 || word.contains("'")) return
+            if (word.first().isUpperCase()) return
+            val lower = word.lowercase()
+            if (dictionarySet.contains(lower) || learnedWords.contains(word)) return
+            val maxDist = if (lower.length <= 5) 1 else 2
+            var best: String? = null
+            var bestDist = Int.MAX_VALUE
+            for (w in dictionary) {
+                val cand = w.lowercase()
+                if (cand.firstOrNull() != lower[0]) continue
+                if (kotlin.math.abs(cand.length - lower.length) > maxDist) continue
+                val d = editDistance(lower, cand)
+                if (d in 1..maxDist && d < bestDist) {
+                    best = w
+                    bestDist = d
+                    if (d == 1) break
+                }
+            }
+            if (best != null) {
+                ic.deleteSurroundingText(word.length, 0)
+                ic.commitText(applyWordShift(best), 1)
+            }
+        } catch (e: Exception) {}
+    }
+
+    private fun suggestionChip(text: String, fontSize: Float = 14f): Button {
+        val b = Button(this)
+        b.text = text
+        b.textSize = fontSize
+        b.isAllCaps = false
+        b.maxLines = 1
+        b.setTextColor(keyTextColor())
+        b.background = keyDrawable()
+        b.setPadding(dp(14), 0, dp(14), 0)
+        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(42))
+        lp.setMargins(2, 2, 2, 2)
+        b.layoutParams = lp
+        return b
+    }
+
+    // After a word is committed the strip shows, in order: swipe alternatives for that
+    // word, predictions for the next word, and picture/emoji suggestions for keywords.
+    private fun showMixedSuggestions(alternatives: List<String>, committedLower: String) {
+        try {
+            val row = suggestRow ?: return
+            row.removeAllViews()
+            val scroll = HorizontalScrollView(this)
+            scroll.isHorizontalScrollBarEnabled = false
+            val inner = LinearLayout(this)
+            inner.orientation = LinearLayout.HORIZONTAL
+            var added = false
+            for (alt in alternatives) {
+                if (alt.equals(committedLower, ignoreCase = true)) continue
+                val chip = suggestionChip(alt)
+                chip.setOnClickListener { replaceWith(alt) }
+                inner.addView(chip)
+                added = true
+            }
+            for (next in predictNext(committedLower).take(4)) {
+                val chip = suggestionChip(next)
+                chip.setOnClickListener { insertPredictedWord(next) }
+                inner.addView(chip)
+                added = true
+            }
+            val picKeys = listOf("cat", "dog", "robot", "love", "heart", "fire", "hot")
+            if (picKeys.any { committedLower.contains(it) }) {
+                for (pic in AiEngine.offlineGenerate(committedLower).take(4)) {
+                    val chip = suggestionChip(pic, 18f)
+                    chip.setOnClickListener { insertEmojiSuggestion(pic) }
+                    inner.addView(chip)
+                    added = true
+                }
+            }
+            if (!added) { row.visibility = View.GONE; return }
+            scroll.addView(inner)
+            row.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)))
+            row.visibility = View.VISIBLE
+        } catch (e: Exception) {}
+    }
+
+    private fun insertPredictedWord(word: String) {
+        try {
+            val out = applyWordShift(word)
+            currentInputConnection?.commitText(out + " ", 1)
+            if (uppercase && !shiftLocked) {
+                uppercase = false
+                buildQwerty()
+                updateShift()
+            }
+            lastWordLen = out.length + 1
+            buzz()
+            showMixedSuggestions(emptyList(), word.lowercase())
+        } catch (e: Exception) {}
+    }
+
+    private fun insertEmojiSuggestion(emoji: String) {
+        try {
+            buzz()
+            currentInputConnection?.commitText(emoji + " ", 1)
+            lastWordLen = emoji.length + 1
+            rememberEmoji(emoji)
+            clearSuggestions()
         } catch (e: Exception) {}
     }
 
