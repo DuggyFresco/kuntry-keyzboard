@@ -2,7 +2,7 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
     namespace "com.aimoji.keyboard"
     compileSdk 36
-    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 36; versionCode 73; versionName "5.32-build219" }
+    defaultConfig { applicationId "com.aimoji.keyboard"; minSdk 26; targetSdk 36; versionCode 74; versionName "5.33-build220" }
     signingConfigs {
         debug {
             storeFile file("testkey.p12")
