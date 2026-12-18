@@ -1113,6 +1113,11 @@ class AimojiIME : InputMethodService() {
                     try {
                         getSharedPreferences("aimoji", MODE_PRIVATE).edit().remove("clip_history").apply()
                     } catch (e: Exception) {}
+                    try {
+                        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+                    } catch (e: Exception) {}
+                    buzz()
                     refreshClipboardPanel()
                 }
             }
