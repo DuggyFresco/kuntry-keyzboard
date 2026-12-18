@@ -126,6 +126,44 @@ class MainActivity : Activity() {
         size.addView(radiusBar)
         root.addView(size)
 
+        val toneCard = card()
+        toneCard.addView(heading("Emoji skin tone"))
+        toneCard.addView(body("Applies to hand and people emojis. Default keeps the standard yellow."))
+        val toneRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val toneLabels = listOf(
+            "Default" to "\uD83D\uDC4B", "Light" to "\uD83D\uDC4B\uD83C\uDFFB",
+            "Med-Light" to "\uD83D\uDC4B\uD83C\uDFFC", "Medium" to "\uD83D\uDC4B\uD83C\uDFFD",
+            "Med-Dark" to "\uD83D\uDC4B\uD83C\uDFFE", "Dark" to "\uD83D\uDC4B\uD83C\uDFFF"
+        )
+        val toneButtons = mutableListOf<Button>()
+        fun refreshToneButtons() {
+            toneButtons.forEachIndexed { idx, btn ->
+                btn.background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(Color.parseColor(if (idx == ThemeConfig.emojiTone) "#2E5F7A" else "#222222"))
+                    setStroke(dp(1), Color.parseColor(if (idx == ThemeConfig.emojiTone) "#87CEEB" else "#3A3A3A"))
+                }
+            }
+        }
+        for ((idx, pair) in toneLabels.withIndex()) {
+            val b = Button(this).apply {
+                text = pair.second
+                textSize = 18f
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+            }
+            b.setOnClickListener {
+                ThemeConfig.emojiTone = idx
+                ThemeConfig.save(this@MainActivity)
+                refreshToneButtons()
+            }
+            toneButtons.add(b)
+            toneRow.addView(b)
+        }
+        refreshToneButtons()
+        toneCard.addView(toneRow)
+        root.addView(toneCard)
+
         val colors = card()
         colors.addView(heading("Colors"))
         colors.addView(body("Pick a Kuntry palette. Your keyboard updates the next time it opens."))
