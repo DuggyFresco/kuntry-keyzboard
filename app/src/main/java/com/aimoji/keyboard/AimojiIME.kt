@@ -1067,6 +1067,30 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) {}
     }
 
+    private fun clipPinned(): MutableList<String> {
+        return try {
+            val raw = getSharedPreferences("aimoji", MODE_PRIVATE).getString("clip_pinned", "") ?: ""
+            if (raw.isEmpty()) mutableListOf() else raw.split("\u0001").filter { it.isNotBlank() }.toMutableList()
+        } catch (e: Exception) { mutableListOf() }
+    }
+
+    private fun togglePinClip(text: String) {
+        try {
+            val pinned = clipPinned()
+            if (pinned.contains(text)) {
+                pinned.remove(text)
+            } else {
+                if (pinned.size >= 20) {
+                    android.widget.Toast.makeText(this, "Pin limit reached (20)", android.widget.Toast.LENGTH_SHORT).show()
+                    return
+                }
+                pinned.add(0, text)
+            }
+            getSharedPreferences("aimoji", MODE_PRIVATE).edit()
+                .putString("clip_pinned", pinned.joinToString("\u0001")).apply()
+        } catch (e: Exception) {}
+    }
+
     private fun refreshClipboardPanel() {
         try {
             val inner = clipInner ?: return
@@ -1074,7 +1098,8 @@ class AimojiIME : InputMethodService() {
             inner.setBackgroundColor(ThemeConfig.bgHex.toColorInt())
             val current = currentClipText()
             val history = clipHistory()
-            if (current.isBlank() && history.isEmpty()) {
+            val pinned = clipPinned()
+            if (current.isBlank() && history.isEmpty() && pinned.isEmpty()) {
                 val empty = TextView(this).apply {
                     text = "Nothing copied yet. Copy text in any app, or use the copy key in the number row."
                     textSize = 15f
@@ -1084,7 +1109,8 @@ class AimojiIME : InputMethodService() {
                 inner.addView(empty)
                 return
             }
-            fun addItem(label: String, isCurrent: Boolean) {
+            fun addItem(label: String, isCurrent: Boolean, isPinned: Boolean) {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 val tv = TextView(this)
                 tv.text = if (isCurrent) "Clipboard now - tap to paste\n" + label else label
                 tv.textSize = 15f
@@ -1092,19 +1118,48 @@ class AimojiIME : InputMethodService() {
                 tv.setTextColor(keyTextColor())
                 tv.setPadding(dp(12), dp(10), dp(12), dp(10))
                 tv.background = keyDrawable()
+                tv.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                tv.setOnClickListener { pasteClipText(label) }
+                row.addView(tv)
+                val pinBtn = Button(this).apply {
+                    text = if (isPinned) "\uD83D\uDD12" else "\uD83D\uDCCC"
+                    textSize = 16f
+                    contentDescription = if (isPinned) "Unpin - no longer protected from clearing" else "Pin to keep forever"
+                    setPadding(0, 0, 0, 0)
+                    background = keyDrawable()
+                    setOnClickListener {
+                        togglePinClip(label)
+                        buzz()
+                        refreshClipboardPanel()
+                    }
+                }
+                val pinLp = LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.MATCH_PARENT)
+                pinLp.setMargins(dp(4), 0, 0, 0)
+                pinBtn.layoutParams = pinLp
+                row.addView(pinBtn)
                 val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 lp.setMargins(dp(4), dp(4), dp(4), dp(4))
-                tv.layoutParams = lp
-                tv.setOnClickListener { pasteClipText(label) }
-                inner.addView(tv)
+                row.layoutParams = lp
+                inner.addView(row)
             }
-            if (current.isNotBlank()) addItem(current, true)
+            if (pinned.isNotEmpty()) {
+                val header = TextView(this).apply {
+                    text = "Pinned \u2014 kept safe, never cleared"
+                    textSize = 13f
+                    setTextColor(keyTextColor())
+                    setPadding(dp(8), dp(6), dp(8), dp(2))
+                }
+                inner.addView(header)
+                for (item in pinned) addItem(item, false, true)
+            }
+            if (current.isNotBlank() && !pinned.contains(current)) addItem(current, true, false)
             for (item in history) {
                 if (item == current) continue
-                addItem(item, false)
+                if (pinned.contains(item)) continue
+                addItem(item, false, false)
             }
             val clearBtn = Button(this).apply {
-                text = "Clear clipboard history"
+                text = "Clear history (pinned kept)"
                 textSize = 13f
                 isAllCaps = false
                 setTextColor(keyTextColor())
