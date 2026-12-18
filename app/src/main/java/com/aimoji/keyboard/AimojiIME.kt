@@ -141,11 +141,19 @@ class AimojiIME : InputMethodService() {
             // Punctuation hugs the previous word: "word ," becomes "word,".
             val isPunct = s.length == 1 && !s[0].isLetterOrDigit() && s != " "
             if (isPunct) {
-                val before = currentInputConnection?.getTextBeforeCursor(1, 0)?.toString()
-                if (before == " ") currentInputConnection?.deleteSurroundingText(1, 0)
+                val ic = currentInputConnection
+                val lastChar = ic?.getTextBeforeCursor(1, 0)?.toString()?.lastOrNull()
+                    ?: ic?.getTextBeforeCursor(8, 0)?.toString()?.lastOrNull()
+                if (lastChar == ' ') ic?.deleteSurroundingText(1, 0)
             }
             val text = if (uppercase || shiftLocked) s.uppercase() else s
             currentInputConnection?.commitText(text, 1)
+            if (s.length == 1 && s[0].isLetter()) {
+                val typedWord = Regex("[A-Za-z]+$")
+                    .find(currentInputConnection?.getTextBeforeCursor(30, 0)?.toString().orEmpty())
+                    ?.value?.lowercase()
+                if (typedWord != null) showPicSuggestions(typedWord)
+            }
             lastWasSpace = false
             if (uppercase && !shiftLocked) {
                 uppercase = false
@@ -772,7 +780,7 @@ class AimojiIME : InputMethodService() {
             }
             lastWordLen = word.length + 1
             saveTrace(path, ranked, travelPx, durationMs, true)
-            showMixedSuggestions(ranked.drop(1).take(3), picked.lowercase())
+            showMixedSuggestions(ranked.drop(1).take(2), picked.lowercase())
         } catch (e: Exception) {}
     }
 
@@ -1144,20 +1152,19 @@ class AimojiIME : InputMethodService() {
                 inner.addView(chip)
                 added = true
             }
-            for (next in predictNext(committedLower).take(4)) {
-                val chip = suggestionChip(next)
-                chip.setOnClickListener { insertPredictedWord(next) }
-                inner.addView(chip)
-                added = true
-            }
-            val picKeys = listOf("cat", "dog", "robot", "love", "heart", "fire", "hot")
-            if (picKeys.any { committedLower.contains(it) }) {
+            if (AiEngine.hasPictures(committedLower)) {
                 for (pic in AiEngine.offlineGenerate(committedLower).take(4)) {
                     val chip = suggestionChip(pic, 18f)
                     chip.setOnClickListener { insertEmojiSuggestion(pic) }
                     inner.addView(chip)
                     added = true
                 }
+            }
+            for (next in predictNext(committedLower).take(3)) {
+                val chip = suggestionChip(next)
+                chip.setOnClickListener { insertPredictedWord(next) }
+                inner.addView(chip)
+                added = true
             }
             if (!added) { row.visibility = View.GONE; return }
             scroll.addView(inner)
@@ -1188,6 +1195,26 @@ class AimojiIME : InputMethodService() {
             lastWordLen = emoji.length + 1
             rememberEmoji(emoji)
             clearSuggestions()
+        } catch (e: Exception) {}
+    }
+
+    private fun showPicSuggestions(wordLower: String) {
+        try {
+            if (!AiEngine.hasPictures(wordLower)) return
+            val row = suggestRow ?: return
+            row.removeAllViews()
+            val scroll = HorizontalScrollView(this)
+            scroll.isHorizontalScrollBarEnabled = false
+            val inner = LinearLayout(this)
+            inner.orientation = LinearLayout.HORIZONTAL
+            for (pic in AiEngine.offlineGenerate(wordLower).take(4)) {
+                val chip = suggestionChip(pic, 18f)
+                chip.setOnClickListener { insertEmojiSuggestion(pic) }
+                inner.addView(chip)
+            }
+            scroll.addView(inner)
+            row.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)))
+            row.visibility = View.VISIBLE
         } catch (e: Exception) {}
     }
 
