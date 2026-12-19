@@ -10,6 +10,7 @@ object ThemeConfig {
     var redHex = "#C41E3A"
     var vibrateMs = 15L
     var emojiTone = 0
+    var clipboardHistoryEnabled = false
     var keyHeightDp = 64
     var keyRadiusDp = 12
     var showNumberRow = true
@@ -39,6 +40,10 @@ object ThemeConfig {
             showNumberRow = p.getBoolean("number_row", true)
             vibrateMs = p.getLong("vibrate_ms", 15L)
             emojiTone = p.getInt("emoji_tone", 0).coerceIn(0, 5)
+            clipboardHistoryEnabled = p.getBoolean("clipboard_history_enabled", false)
+            if (!clipboardHistoryEnabled && (p.contains("clip_history") || p.contains("clip_pinned"))) {
+                p.edit().remove("clip_history").remove("clip_pinned").apply()
+            }
         } catch (e: Exception) {}
     }
 
@@ -53,6 +58,7 @@ object ThemeConfig {
                 .putBoolean("number_row", showNumberRow)
                 .putLong("vibrate_ms", vibrateMs)
                 .putInt("emoji_tone", emojiTone)
+                .putBoolean("clipboard_history_enabled", clipboardHistoryEnabled)
                 .apply()
         } catch (e: Exception) {}
     }

@@ -1021,8 +1021,25 @@ class AimojiIME : InputMethodService() {
         } catch (e: Exception) { mutableListOf() }
     }
 
+    private fun isSensitiveInput(): Boolean {
+        return try {
+            val info = currentInputEditorInfo ?: return false
+            if ((info.imeOptions and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) return true
+            val cls = info.inputType and android.text.InputType.TYPE_MASK_CLASS
+            val variation = info.inputType and android.text.InputType.TYPE_MASK_VARIATION
+            when (cls) {
+                android.text.InputType.TYPE_CLASS_TEXT -> variation == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                    variation == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                    variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                android.text.InputType.TYPE_CLASS_NUMBER -> variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                else -> false
+            }
+        } catch (e: Exception) { false }
+    }
+
     private fun rememberClip(text: String) {
         try {
+            if (!ThemeConfig.clipboardHistoryEnabled || isSensitiveInput()) return
             val t = text.trim()
             if (t.isEmpty() || t.length > 2000) return
             val h = clipHistory()
@@ -1076,6 +1093,10 @@ class AimojiIME : InputMethodService() {
 
     private fun togglePinClip(text: String) {
         try {
+            if (!ThemeConfig.clipboardHistoryEnabled) {
+                android.widget.Toast.makeText(this, "Turn on clipboard history in settings to pin", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
             val pinned = clipPinned()
             if (pinned.contains(text)) {
                 pinned.remove(text)
@@ -1121,22 +1142,24 @@ class AimojiIME : InputMethodService() {
                 tv.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 tv.setOnClickListener { pasteClipText(label) }
                 row.addView(tv)
-                val pinBtn = Button(this).apply {
-                    text = if (isPinned) "\uD83D\uDD12" else "\uD83D\uDCCC"
-                    textSize = 16f
-                    contentDescription = if (isPinned) "Unpin - no longer protected from clearing" else "Pin to keep forever"
-                    setPadding(0, 0, 0, 0)
-                    background = keyDrawable()
-                    setOnClickListener {
-                        togglePinClip(label)
-                        buzz()
-                        refreshClipboardPanel()
+                if (ThemeConfig.clipboardHistoryEnabled) {
+                    val pinBtn = Button(this).apply {
+                        text = if (isPinned) "\uD83D\uDD12" else "\uD83D\uDCCC"
+                        textSize = 16f
+                        contentDescription = if (isPinned) "Unpin - no longer protected from clearing" else "Pin to keep forever"
+                        setPadding(0, 0, 0, 0)
+                        background = keyDrawable()
+                        setOnClickListener {
+                            togglePinClip(label)
+                            buzz()
+                            refreshClipboardPanel()
+                        }
                     }
+                    val pinLp = LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.MATCH_PARENT)
+                    pinLp.setMargins(dp(4), 0, 0, 0)
+                    pinBtn.layoutParams = pinLp
+                    row.addView(pinBtn)
                 }
-                val pinLp = LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.MATCH_PARENT)
-                pinLp.setMargins(dp(4), 0, 0, 0)
-                pinBtn.layoutParams = pinLp
-                row.addView(pinBtn)
                 val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 lp.setMargins(dp(4), dp(4), dp(4), dp(4))
                 row.layoutParams = lp
@@ -1159,7 +1182,7 @@ class AimojiIME : InputMethodService() {
                 addItem(item, false, false)
             }
             val clearBtn = Button(this).apply {
-                text = "Clear history (pinned kept)"
+                text = if (ThemeConfig.clipboardHistoryEnabled) "Clear history (pinned kept)" else "Clear clipboard"
                 textSize = 13f
                 isAllCaps = false
                 setTextColor(keyTextColor())

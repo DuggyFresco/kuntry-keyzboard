@@ -164,6 +164,31 @@ class MainActivity : Activity() {
         toneCard.addView(toneRow)
         root.addView(toneCard)
 
+        val clipCard = card()
+        clipCard.addView(heading("Clipboard history"))
+        clipCard.addView(body("Off by default. When on, the clipboard panel keeps up to 12 recent items and up to 20 pins on this device. It never saves text copied while you are in a password field or a field marked private. Turning this off clears saved history and pins."))
+        val clipSwitch = Switch(this).apply {
+            text = "Save clipboard history on this device"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            isChecked = ThemeConfig.clipboardHistoryEnabled
+        }
+        clipSwitch.setOnCheckedChangeListener { _, checked ->
+            ThemeConfig.clipboardHistoryEnabled = checked
+            ThemeConfig.save(this)
+            if (!checked) {
+                getSharedPreferences("aimoji", MODE_PRIVATE).edit()
+                    .remove("clip_history").remove("clip_pinned").apply()
+            }
+            Toast.makeText(
+                this,
+                if (checked) "Clipboard history on" else "Clipboard history off - saved history cleared",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        clipCard.addView(clipSwitch)
+        root.addView(clipCard)
+
         val colors = card()
         colors.addView(heading("Colors"))
         colors.addView(body("Pick a Kuntry palette. Your keyboard updates the next time it opens."))
